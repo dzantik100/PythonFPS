@@ -5,7 +5,7 @@ from direct.actor.Actor import Actor
 from collections import deque
 from panda3d.core import OmniBoundingVolume
 import random
-from ursina.raycast import my_raycast
+# from ursina.raycast import my_raycast
 # import pyautogui
 # pyautogui.PAUSE = 0  
 # pyautogui.FAILSAFE = False
