@@ -2,7 +2,7 @@
 from ursina.prefabs.first_person_controller import FirstPersonController
 import inspect
 from ursina import *
-from ursina.raycast import my_raycast
+# from ursina.raycast import my_raycast
 
 
 
