@@ -1,5 +1,1 @@
-ursina
-panda3d
-simplepbr
-
-# pip install -r requirements.txt
+pip install ursina panda3d simplepbr
