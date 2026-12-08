@@ -5,6 +5,7 @@ from direct.actor.Actor import Actor
 from collections import deque
 from panda3d.core import OmniBoundingVolume
 import random
+from panda3d.bullet import *
 # from ursina.raycast import my_raycast
 # import pyautogui
 # pyautogui.PAUSE = 0  
@@ -12,15 +13,14 @@ import random
 # app = Ursina()
 # Sky()
 # window.borderless = False
-
-
+from MyRaycast import my_shoot_raycast
 
 
 class weapon():
 
     
 
-    def __init__(self,name,gun_type,damage,MaxAmmo,distanse,arms_actor,char,position,MainBoneName,shootCD,reloadCD):
+    def __init__(self,name,gun_type,damage,MaxAmmo,distanse,arms_actor,char,position,MainBoneName,shootCD,reloadCD,world):
 
         self.char=char
         self.arms_actor=arms_actor
@@ -40,6 +40,7 @@ class weapon():
         self.reloadCD=reloadCD
 
         self.MainBoneName=MainBoneName
+        self.world=world
 
         
         
@@ -99,6 +100,10 @@ class weapon():
 
         self.ArmsEntity=Entity(position = ((0,5.6,0) if self.char.IsCrouch==False else (0,3.9,0)) +self.position,parent=self.TorsoEntity)
 
+        self.ArmsEntity.setBin('fixed', 2)   # рисовать после всего (bin 'fixed', порядок 1000)
+        # self.ArmsEntity.setDepthTest(False)     # не проверять глубину — не перекрывается стенами
+        # self.ArmsEntity.setDepthWrite(False)    # не записывать глубину — не перекрывает сам свои части неправильно
+
         self.armsAnim=Actor(self.arms_actor)
         self.armsAnim.reparent_to(self.ArmsEntity)
         Ammo.text=self.CurrentAmmo
@@ -110,13 +115,15 @@ class weapon():
 
         self.Effect=Entity(model='quad',
                     texture='ShootEffect.png',
+                    # texture='FireEffect.png',
+                    scale=(1.0,1.0),
                     parent=None,
                     billboard=True,
                     unlit=True,  
                     enabled=False,
                     always_on_top=False,
                     )
-
+        
 
 
 
@@ -131,6 +138,10 @@ class weapon():
             if self.MainBone:
                 self.MainBonePos=self.MainBone.getNetTransform().get_pos()
                 self.Effect.parent=self.MainBone
+                self.Effect.setBin('fixed', 1) 
+                # self.Effect.setDepthTest(False)
+                self.Effect.setDepthWrite(False)
+        
 
                 self.Effect.enabled=False
 
@@ -141,30 +152,30 @@ class weapon():
 
 
             
-        self.BulletLight=PointLight(
-            parent=self.MainBone, # <-- главное: привязка к игроку
-            # position=self.MainBonePos, 
-            # color=color.orange,
-            color=color.black,
-            intensity=0, # яркость
-            radius=-10, # дальность действия
+        # self.BulletLight=PointLight(
+        #     parent=self.MainBone, # <-- главное: привязка к игроку
+        #     # position=self.MainBonePos, 
+        #     # color=color.orange,
+        #     color=color.black,
+        #     intensity=0, # яркость
+        #     radius=-10, # дальность действия
 
-            shadows=False 
-            )
+        #     shadows=False 
+        #     )
 
-        self.BulletLight._light.set_attenuation((0, 0, 1.10))
-        # self.BulletLight.enabled=False
+        # self.BulletLight._light.set_attenuation((0, 0, 1.10))
+        # # self.BulletLight.enabled=False
 
 
     def delete(self):# Удаляем только визуальные части
         
-        if self.BulletLight:
-            for child in self.BulletLight.getChildren():
-                if isinstance(child.node(), PandaPointLight):
-                    child.get_top().clearLight(child)   # снять регистрацию с render
-                    child.removeNode()                  # убрать узел света
-            destroy(self.BulletLight)
-            self.BulletLight = None
+        # if self.BulletLight:
+        #     for child in self.BulletLight.getChildren():
+        #         if isinstance(child.node(), PandaPointLight):
+        #             child.get_top().clearLight(child)   # снять регистрацию с render
+        #             child.removeNode()                  # убрать узел света
+        #     destroy(self.BulletLight)
+        #     self.BulletLight = None
 
         if self.Effect:
             destroy(self.Effect)
@@ -184,21 +195,26 @@ class weapon():
 
   
     def DirectShot(self,camera):
+        
         direction = camera.forward
-        b=raycast(
-        # b=my_raycast(
+        # b=raycast(
+        b=my_shoot_raycast(
+        world=self.world,
+        
         origin=self.Dul.world_position,
         direction=direction+(random.randint(-10,10)/500,random.randint(-10,10)/500,random.randint(-10,10)/500),
         distance=self.distanse,
         # debug=True
         )
         if b:
+
             return b
     
     def InnacurateShot(self,camera):
         direction = camera.forward
-        b=raycast(
-        # b=my_raycast(
+        # b=raycast(
+        b=my_shoot_raycast(
+        world=self.world,
         origin=self.Dul.world_position,
         direction=direction,
         distance=self.distanse,
@@ -231,18 +247,18 @@ class weapon():
 
 
             Sequence(
-            Func(setattr,self.BulletLight,"color",color.orange),
+            # Func(setattr,self.BulletLight,"color",color.orange),
             Func(setattr,self.Effect,"enabled",True),
             Wait(0.1),
             Func(setattr,self.Effect,"enabled",False),
-            Func(setattr,self.BulletLight,"color",color.black),
+            # Func(setattr,self.BulletLight,"color",color.black),
             ).start()
 
             # pyautogui.moveRel(0,-10)
 
             self.armsAnim.play(self.Anims['SHOOT'])
             camera.shake(duration=0.1, magnitude=0.2)
-            self.CurrentAmmo-=1
+            # self.CurrentAmmo-=1
             Ammo.text=self.CurrentAmmo
 
 
@@ -267,6 +283,7 @@ class weapon():
             else:
 
                 return self.InnacurateShot(camera)
+            
 
         else:
                  
@@ -280,11 +297,11 @@ class weapon():
         if  self.CurrentAmmo>0:
 
             Sequence(
-            Func(setattr,self.BulletLight,"color",color.orange),
+            # Func(setattr,self.BulletLight,"color",color.orange),
             Func(setattr,self.Effect,"enabled",True),
             Wait(0.1),
             Func(setattr,self.Effect,"enabled",False),
-            Func(setattr,self.BulletLight,"color",color.black),
+            # Func(setattr,self.BulletLight,"color",color.black),
             ).start()
                                     
             self.armsAnim.play(self.Anims['SHOOT'])
@@ -304,8 +321,9 @@ class weapon():
             
             direction = camera.forward
 
-            # b=my_raycast(
-            b=raycast(
+            b=my_shoot_raycast(
+            # b=raycast(
+            world=self.world,
             origin=self.Dul.world_position,
             direction=direction+(random.uniform(-0.05,0.05),random.uniform(-0.05,0.05),random.uniform(-0.05,0.05)),
             distance=self.distanse,
@@ -414,11 +432,11 @@ class weapon():
     def remoteShoot(self):
         self.armsAnim.play(self.Anims['SHOOT'])
         Sequence(
-            Func(setattr,self.BulletLight,"color",color.orange),
+            # Func(setattr,self.BulletLight,"color",color.orange),
             Func(setattr,self.Effect,"enabled",True),
             Wait(0.1),
             Func(setattr,self.Effect,"enabled",False),
-            Func(setattr,self.BulletLight,"color",color.black),
+            # Func(setattr,self.BulletLight,"color",color.black),
             ).start()
         pass
 

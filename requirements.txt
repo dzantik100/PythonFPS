@@ -1,1 +1,1 @@
-pip install ursina panda3d simplepbr
+# pip install ursina panda3d simplepbr

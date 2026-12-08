@@ -222,7 +222,7 @@ def setHitbox(pid,TorsoEntity):
     parent =TorsoEntity,
     collider='box',
     color=color.red,
-    # visible=False
+    visible=False
     )
     return hitbox
 
@@ -238,7 +238,7 @@ def setHeadHitbox(pid,Head):
     parent =Head,
     collider='mesh',
     color=color.green,
-    # visible=False
+    visible=False
     )
     return hitbox
 

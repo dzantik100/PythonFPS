@@ -16,11 +16,14 @@ from Guns import weapon
 import simplepbr
 from panda3d.core import OccluderNode, LPoint3f
 from panda3d.core import PointLight as PandaPointLight
-
+from panda3d.bullet import BulletWorld, BulletPlaneShape, BulletRigidBodyNode,BulletTriangleMesh,BulletTriangleMeshShape,BulletBoxShape,BulletSphereShape
+from panda3d.core import Point3, Vec3, GeomNode
 # from panda3d.core import OmniBoundingVolume
+from MyRaycast import my_raycast,init_bullet_map
+
+
 
 # ________________________________Сетевые переменные__________________________________________________________
-
 
 # HOST='172.20.10.1'
 HOST = '127.0.0.1'
@@ -106,14 +109,38 @@ pipeline = simplepbr.init(
 
 # pipeline.shadow_map_resolution = 2048
 
+
+
+gl=0.35
+arena = Entity(
+
+    model='MapFinal.glb',     
+    # color=color.light_gray,   
+    # color=color.rgba(100, 100, 100, 90),
+    scale=(gl, gl, gl),        
+    position=(0, -100, 0),       
+    collider='mesh',
+    # texture='white_cube',
+
+    name='map'
+
+)
 # __________________________________________________________________Персонаж________________________________________________
 
-player = FirstPersonController()
+
+
+
+
+moveWorld=init_bullet_map(arena)
+shootWorld=init_bullet_map(arena)
+
+player = FirstPersonController(moveWorld)
 player.cursor.visible = False
 player.gravity = 0.8
 player.jump_height = 3
 player.mouse_sensitivity = Vec2(50, 50)  
 player.speed = 13
+# mouse.raycast=False
 
 camera.fov=120
 
@@ -130,7 +157,7 @@ MyChar.head.visible=False
 
 
 
-Ak47=weapon('Ak47','rifle',10,30,120,"AK47HANDS.glb",MyChar,(0,0,0),'ДУЛО',0.1,3)
+Ak47=weapon('Ak47','rifle',10,30,120,"AK47HANDS.glb",MyChar,(0,0,0),'ДУЛО',0.1,3,shootWorld)
 Ak47.Anims={
     'IDLE':'AK47IDLE',
     'SHOOT':'AK47SHOOT',
@@ -139,21 +166,21 @@ Ak47.Anims={
     'AIM':'AK47AIM',
     'AIMIDLE':'AK47AIMIDLE',
 }
-Deagle=weapon('Deagle','gun',25,10,120,"DEAGLEHANDS.glb",MyChar,(0,0,0),'ДУЛО',0.13,3)
+Deagle=weapon('Deagle','gun',25,10,120,"DEAGLEHANDS.glb",MyChar,(0,0,0),'ДУЛО',0.13,3,shootWorld)
 Deagle.Anims={
     'IDLE':'DEAGLEIDLE',
     'SHOOT':'DEAGLESHOOT',
     'RELOAD':'DEAGLERELOAD',
     'APPEARENCE':'DEAGLEAPPEARENCE'
 }
-BenelliM4=weapon('BenelliM4','shotgun',5,5,120,'BENELLIM4HANDS.glb',MyChar,(0,0,0),'ДУЛО',0.2,4)
+BenelliM4=weapon('BenelliM4','shotgun',5,5,120,'BENELLIM4HANDS.glb',MyChar,(0,0,0),'ДУЛО',0.2,4,shootWorld)
 BenelliM4.Anims={
     'IDLE':'BENELLIM4IDLE',
     'SHOOT':'BENELLIM4SHOOT',
     'RELOAD':'BENELLIM4RELOAD',
     'APPEARENCE':'BENELLIM4APPEARENCE'
 }
-AWP=weapon('AWP','sniper',70,5,120,'AWPHANDS.glb',MyChar,(0,0,0),'ДУЛО',1,5)
+AWP=weapon('AWP','sniper',70,5,120,'AWPHANDS.glb',MyChar,(0,0,0),'ДУЛО',1,5,shootWorld)
 AWP.Anims={
     'IDLE':'AWPIDLE',
     'SHOOT':'AWPSHOOT',
@@ -161,7 +188,7 @@ AWP.Anims={
     'APPEARENCE':'AWPAPPEARENCE'
 }
 
-Knife=weapon('Knife','gun',70,999,3,'KNIFEHANDS.glb',MyChar,(0,0,0),'ДУЛО',0.5,0)
+Knife=weapon('Knife','gun',70,999,3,'KNIFEHANDS.glb',MyChar,(0,0,0),'ДУЛО',0.5,0,shootWorld)
 Knife.Anims={
     'IDLE':'KNIFEIDLE',
     'SHOOT':'KNIFEHIT',
@@ -175,8 +202,8 @@ Knife.Anims={
 #___________________________Инвентарь
 MyChar.slots={
     '1':Ak47,
-    '2':AWP,
-    '3':BenelliM4,
+    '2':BenelliM4,
+    '3':Deagle,
     }
 CurrentSlot=None
 CurrentSlotNumber=None
@@ -300,10 +327,10 @@ a= Text(
 def LOBBY(i):
     slots = {'Team':None,"Weapon1":"Ak47","Weapon2":"Deagle","Weapon3":"Knife"}
     global lobbyMode,currentStep,lastStep,a
-    steps={"1 - Team":["1 - Team1","2 - Team2"],
-           "2 - Weapon1":["1 - AWP","2 - Ak47"],
-           "3 - Weapon2":["1 - Deagle"],
-           "4 - Weapon3":["1 - Knife"],}
+    steps={"1 - gun":["1 - Deagle",],
+           "2 -rifle":["1 - Ak47",],
+           "3 - sniper_rifle":["1 - AWP"],
+           "4 - shotgun":["1 - BenelliM4"],}
     
     if i == "start"and lobbyMode==False:
         lobbyMode=True
@@ -358,6 +385,7 @@ Team1={}
 Team2={}
 def ReLB():
     global Team1,Team2,LBTEXT
+    global remote_players,my_id
     LBTEXT=''
     LBTEXT+='Team1:'+'\n'
     for i in Team1:
@@ -365,7 +393,16 @@ def ReLB():
     LBTEXT+='Team2:'+'\n'
     for i in Team2:
         LBTEXT+=i+ ' kills:______________________ '+str(Team2[i])+'\n'
+    
+
+    # for i in remote_players[:]:
+
+    #     LBTEXT+=i+ ' kills:______________________ '+Table[i]['kills']+'cash:________________'+Table[i]['cash']'\n'
+        
+
+
     return LBTEXT
+
 
 LeaderBoard= Text(
     text=ReLB(),
@@ -384,35 +421,11 @@ def LBbuttot_click():
 
 
 
-gl=0.35
-# arena = Entity(
-#     # model='Map1.0.glb',           
-#     model='MapFinal2.glb',      
-#     # color=color.light_gray,          
-#     scale=(gl, gl, gl),        
-#     position=(0, -100, 0),       
-#     collider='mesh',
-#     # texture='white_cube',
 
-#     name='map'
 
-# )
 
-arena = Entity(
 
-    model='MapFinal2.glb',      
-    # color=color.light_gray,   
-    # color=color.rgba(100, 100, 100, 90),
-    scale=(gl, gl, gl),        
-    position=(0, -100, 0),       
-    collider='mesh',
-    # texture='white_cube',
 
-    name='map'
-
-)
-
-# arena.node().set_final(True)
 
 # _____________________________________Окклюдеры_____________________________________________
 
@@ -551,21 +564,7 @@ def spawn_sparks(origin, normal, count=3):
         i+=1
 
 
-# def setHitbox(pid):
-#     hitbox=Entity(
-    
-#     name='hitbox',
-#     Pid=pid,
-#     model='cube',
-#     scale =(1.5,6,1.5),
-#     position=(0, 3, 0),
-#     # origin=(0,-1.5,0),
-#     parent =remote_players[pid].TorsoEntity,
-#     collider='box',
-#     color=color.red,
-#     visible=False
-#     )
-#     return hitbox
+
 
 
 # __________________________________________________________________Обработка входящих сообщений_______________________________
@@ -827,7 +826,7 @@ def set_Stun(value):
 
 send_timer = 0
 
-SEND_INTERVAL = 0.02
+SEND_INTERVAL = 0.04
 
 inStun=False
 inAim=False
@@ -1148,7 +1147,7 @@ def update():
     
 
     if held_keys['left shift']:
-        currentState='crouch'
+        # currentState='crouch'
         MyChar.CrouchSwitch('crouch')
         MyChar.speedChange(player)
         player.camera_pivot.y=2.5
@@ -1156,7 +1155,7 @@ def update():
 
     else:
         MyChar.CrouchSwitch('stand')
-        currentState='stand'
+        # currentState='stand'
         MyChar.speedChange(player)
         player.camera_pivot.y=3.4
 

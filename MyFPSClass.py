@@ -2,12 +2,12 @@
 from ursina.prefabs.first_person_controller import FirstPersonController
 import inspect
 from ursina import *
-# from ursina.raycast import my_raycast
+from MyRaycast import my_raycast,init_bullet_map
 
 
 
 class FirstPersonController(Entity):
-    def __init__(self, **kwargs):
+    def __init__(self, map,**kwargs):
         self.cursor = Entity(parent=camera.ui, model='quad', color=color.pink, scale=.008, rotation_z=45)
         super().__init__()
         self.speed = 5
@@ -19,6 +19,7 @@ class FirstPersonController(Entity):
         camera.rotation = (0,0,0)
         camera.fov = 90
         mouse.locked = True
+        
         self.mouse_sensitivity = Vec2(40, 40)
 
         self.gravity = 1.5
@@ -29,10 +30,17 @@ class FirstPersonController(Entity):
         self.jumping = False
         self.air_time = 0
         self.jump_up=False
+        self.map=map
 
+        # _=Entity()
+        # mouse.traverse_target=_
+        mouse.raycast=False
 
         self.FallSound=Audio('Fall.wav',loop=False,autoplay=False)
 
+
+
+           
 
 
 
@@ -66,45 +74,58 @@ class FirstPersonController(Entity):
             wallr_dir=(Vec3(self.direction.x, 0, self.direction.z))
             wallr_pos=(self.world_position + wallr_dir * .5)
 
-            # wall_ray = my_raycast(
-            wall_ray=raycast(
-                wallr_pos+Vec3(0,.5,0), 
-                            Vec3(0,1,0), 
-                            ignore=(self,), 
+            wall_ray = my_raycast(
+            # wall_ray=raycast( # 6.7%
+                world= self.map,
+                origin=wallr_pos+Vec3(0,.5,0), 
+                            direction=Vec3(0,1,0), 
+                            # ignore=(self,), 
                             distance=self.height - .1, 
+                            # traverse_target=self.map,
                             # debug=False,
                             # debug=True,
 
                             )
 
-            # feet_ray = my_raycast(
-            feet_ray=raycast(
-                self.position+Vec3(0,0.5,0), 
-                            self.direction, 
-                            ignore=(self,), 
+            feet_ray = my_raycast(
+            # feet_ray=raycast( # 8.0%
+                world= self.map,
+                origin=self.position+Vec3(0,0.5,0), 
+                            direction=self.direction, 
+                            # ignore=(self,), 
+                            # traverse_target=self.map,
                             distance=.5, 
-                            debug=False,
+                            # debug=False,
                             #    debug=True,
                             )
             
-            # left_ray=my_raycast(
-            left_ray=raycast(
-                self.position+Vec3(0,0.5,0), 
+            left_ray=my_raycast(
+            # left_ray=raycast(    # 8.9%
+                world= self.map,
+                origin=self.position+Vec3(0,0.5,0), 
                     direction=Vec3(self.direction.z,0,-self.direction.x), 
-                    ignore=(self,), 
+                    # ignore=(self,), 
+                    # traverse_target=self.map,
                     distance=.5, 
                     # debug=True,
                     )
-            # right_ray=my_raycast(
-            right_ray=raycast(
-                self.position+Vec3(0,0.5,0), 
+            right_ray=my_raycast(
+            # right_ray=raycast(  # 8.6%
+                world= self.map,
+                origin=self.position+Vec3(0,0.5,0), 
                     direction=Vec3(-self.direction.z,0,self.direction.x), 
-                    ignore=(self,), 
+                    # ignore=(self,), 
+                    # traverse_target=self.map,
                     distance=.5, 
                     # debug=True,
                     )
 
 
+                
+            # )
+
+            # if wall_ray.hit and wall_ray.world_normal.y<-0.5:
+            #     return
 
             if not feet_ray.hit  and not wall_ray.hit:
                 move_amount = self.direction * time.dt * self.speed
@@ -126,49 +147,50 @@ class FirstPersonController(Entity):
 
 
 
+        # if not self.grounded:
+        #     top_ray=my_raycast(
 
 
-        # if self.jump_up==True and not self.grounded==True:
-
-
-        #     jump_ray=raycast(
-        #         self.position+Vec3(0,self.height-.5,0),
-        #         Vec3(0,1,0),
-        #         .8,
-        #         debug=True
         #     )
-        #     if jump_ray.hit:
-        #         self.y_animator.pause()
-        #         self.jumping = False
-        #         self.jump_up=False
-
                 
 
 
 
         if self.gravity:
             # gravity
-            # ray =my_raycast(
-            ray =raycast(
-                self.world_position+(0,self.height,0),
-                           self.down,
-                            ignore=(self,),
-                            distance=self.height+1,
-                            # debug=True,
-                            )
+            ray =my_raycast( 
+            # ray =raycast( # 10.1%,
+                world= self.map,
+                origin=self.world_position+(0,self.height,0),
+                direction=self.down,
+                # ignore=(self,),
+                # traverse_target=self.map,
+                distance=self.height+1,
+                
+                # debug=True,
+                )
 
-            if ray.hit:
+            # if ray.hit:
 
-                if ray.world_normal.y >.9:
-                    pass # Столкновение с полом
+            #     if ray.world_normal.y >.9:
+            #         pass # Столкновение с полом
 
 
 
                 
-                elif ray.world_normal.y<-.9:
-                    pass # Столкновение с потолком
-                else:
-                    pass
+            #     elif ray.world_normal.y<-.5:
+
+            #         self.y-=0.1
+            #         self.y_animator.pause()
+            #         self.jumping = False
+
+
+
+            #         pass # Столкновение с потолком
+                
+            #     else:
+            #         pass
+
             
             # ray = boxcast(self.world_position+(0,2,0), self.down, ignore=(self,))
 
