@@ -6,6 +6,7 @@ from direct.actor.Actor import Actor
 # Sky()
 # window.borderless = False
 
+Char_Model=Actor('TORSO3.01.glb')
 
 class Character(Entity):
     def __init__(self):
@@ -20,7 +21,9 @@ class Character(Entity):
 
 
 
-        self.torsoAnim=Actor('TORSO3.0.glb')
+        # self.torsoAnim=Actor('TORSO3.0.glb')
+        self.torsoAnim=Actor()
+        self.torsoAnim.copy_actor(Char_Model)
         self.TorsoAnims={
             'IDLE':'TORSOIDLE',
             'FORWARD':"TORSOFORWARD",

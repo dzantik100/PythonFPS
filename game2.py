@@ -12,7 +12,7 @@ from ursina.shaders import lit_with_shadows_shader
 from direct.actor.Actor import Actor
 from random import randint, uniform
 from ClassCharacter import Character,LocalCharacter,RemoteCharacter
-from Guns import weapon
+from Guns import weapon,remoteWeapon
 import simplepbr
 from panda3d.core import OccluderNode, LPoint3f
 from panda3d.core import PointLight as PandaPointLight
@@ -20,7 +20,7 @@ from panda3d.bullet import BulletWorld, BulletPlaneShape, BulletRigidBodyNode,Bu
 from panda3d.core import Point3, Vec3, GeomNode
 # from panda3d.core import OmniBoundingVolume
 from MyRaycast import my_raycast,init_bullet_map
-
+from ParticleSystem import *
 
 
 # ________________________________Сетевые переменные__________________________________________________________
@@ -49,12 +49,25 @@ def ConnectToServer():
 # ________________________________Сетевые переменные__________________________________________________________
 
 
+# from panda3d.core import loadPrcFileData
+
+# loadPrcFileData('', 'threading-model Cull/Draw')  
+
+# loadPrcFileData('', 'sync-video #t')              
 
 
+# loadPrcFileData('', 'framebuffer-msaa 0')         
+# loadPrcFileData('', 'window-type onscreen')       
+# loadPrcFileData('', 'win-size 1280 720')         
+# loadPrcFileData('', 'fullscreen #f')              
 
+
+# loadPrcFileData('', 'preload-textures #t')    
+# loadPrcFileData('', 'textures-power-2 down')   
+# loadPrcFileData('', 'texture-compression #t')  
 
 remote_players = {}
-
+        
 recv_buffer = ""
 msg_queue = deque()
 Players=[]
@@ -62,6 +75,7 @@ Players=[]
 
 app = Ursina()
 
+app.enableParticles()
 
 
 window.borderless = False
@@ -75,7 +89,7 @@ window.borderless = False
 sky = Sky(
     # texture='sky_sunset'
     )   
-sky.color = color.rgba(255, 150, 120, 255)   # тёплый кремовый оттенок
+sky.color = color.rgba(255, 150, 120, 255)  
 sun = DirectionalLight(
     y=60, z=60,
     rotation=(70, -45, 0),   
@@ -95,20 +109,20 @@ pipeline = simplepbr.init(
     enable_shadows=False,      # Включаем тени
     # use_normal_maps=False,     # Включаем поддержку карт нормалей
 
-    msaa_samples=2,          # количество сэмплов MSAA (антиалиасинг)
+    msaa_samples=0,          # количество сэмплов MSAA (антиалиасинг)
 
-    # shadow_bias=0.000,       # больше — меньше "акне", меньше — меньше "петер-паннинг"
+    # shadow_bias=0.000,   
 
     exposure=-0.0,            # >0 осветлить сцену, <0 затемнить (до тонмаппинга)
     enable_fog=False,        # экспоненциальный туман
 
     # env_map="path/to/env.hdr",  # HDR-карта окружения для IBL-освещения
-    use_emission_maps=False,     # карты свечения (по умолчанию включены)
+    use_emission_maps=False,     # карты свечения
     use_occlusion_maps=False,   # ambient occlusion из metal-roughness карты
+    # enable_fog = True
 )
 
 # pipeline.shadow_map_resolution = 2048
-
 
 
 gl=0.35
@@ -527,43 +541,43 @@ def spawn_blood(origin, normal, count=5):
 
 # ______________________________________________________________________________________________
 
-SparksPool=[]
-for i in range(300):
-    spark = Entity(
-    texture='Sparkle3.png',  
-    model='quad',
-    scale=uniform(0.1, 0.3),
-    billboard=True,
-    position=(0,-100,0),
-    unlit=True,   
+# SparksPool=[]
+# for i in range(300):
+#     spark = Entity(
+#     texture='Sparkle3.png',  
+#     model='quad',
+#     scale=uniform(0.1, 0.3),
+#     billboard=True,
+#     position=(0,-100,0),
+#     unlit=True,   
 
-    enabled=False            
-        )
-    SparksPool.append(spark)
+#     enabled=False            
+#         )
+#     SparksPool.append(spark)
 
-sparks = []
+# sparks = []
 
-def spawn_sparks(origin, normal, count=3):
-    # for _ in range(count):
-    i=0
-    while i<count and len(SparksPool)>0:
-        vel = (
-            normal * uniform(2, 4) +
-            Vec3(uniform(-1.5, 1.5), uniform(0, 2), uniform(-1.5, 1.5))
-        )
-        s=SparksPool[0]
+# def spawn_sparks(origin, normal, count=3):
+#     # for _ in range(count):
+#     i=0
+#     while i<count and len(SparksPool)>0:
+#         vel = (
+#             normal * uniform(2, 4) +
+#             Vec3(uniform(-1.5, 1.5), uniform(0, 2), uniform(-1.5, 1.5))
+#         )
+#         s=SparksPool[0]
 
-        SparksPool.remove(s)
-        s.visible=True
-        s.enabled=True
-        s.position=origin
-        s.velocity = vel
-        s.lifespan = uniform(0.6, 1.2)
-        s.age = 0
-        sparks.append(s)
-        i+=1
+#         SparksPool.remove(s)
+#         s.visible=True
+#         s.enabled=True
+#         s.position=origin
+#         s.velocity = vel
+#         s.lifespan = uniform(0.6, 1.2)
+#         s.age = 0
+#         sparks.append(s)
+#         i+=1
 
-
+fx_sparks,p_sparks=createSpriteParticles('Sparkle3.png')
 
 
 
@@ -583,13 +597,13 @@ def handle_msg(line):
         pid = line[5:].strip()
         if pid != my_id and pid not in remote_players:
             remote_players[pid]=RemoteCharacter(pid)
+            
             remote_players[pid].CurrentSlot=None
 
 
 
-
                         
-            rAk47=weapon('Ak47','rifle',10,30,120,"AK47HANDS.glb",remote_players[pid],(0,0,0),'ДУЛО',0.1,3)
+            rAk47=remoteWeapon('Ak47','rifle',"AK47HANDS.glb",remote_players[pid],(0,0,0),'ДУЛО')
             rAk47.Anims={
                 'IDLE':'AK47IDLE',
                 'SHOOT':'AK47SHOOT',
@@ -598,21 +612,21 @@ def handle_msg(line):
                 'AIM':'AK47AIM',
                 'AIMIDLE':'AK47AIMIDLE',
             }
-            rDeagle=weapon('Deagle','gun',25,10,120,"DEAGLEHANDS.glb",remote_players[pid],(0,0,0),'ДУЛО',0.1,3)
+            rDeagle=remoteWeapon('Deagle','gun',"DEAGLEHANDS.glb",remote_players[pid],(0,0,0),'ДУЛО')
             rDeagle.Anims={
                 'IDLE':'DEAGLEIDLE',
                 'SHOOT':'DEAGLESHOOT',
                 'RELOAD':'DEAGLERELOAD',
                 'APPEARENCE':'DEAGLEAPPEARENCE'
             }
-            rBenelliM4=weapon('BenelliM4','shotgun',5,5,120,'BENELLIM4HANDS.glb',remote_players[pid],(0,0,0),'ДУЛО',0.2,4)
+            rBenelliM4=remoteWeapon('BenelliM4','shotgun','BENELLIM4HANDS.glb',remote_players[pid],(0,0,0),'ДУЛО')
             rBenelliM4.Anims={
                 'IDLE':'BENELLIM4IDLE',
                 'SHOOT':'BENELLIM4SHOOT',
                 'RELOAD':'BENELLIM4RELOAD',
                 'APPEARENCE':'BENELLIM4APPEARENCE'
             }
-            rAWP=weapon('AWP','sniper',70,5,120,'AWPHANDS.glb',remote_players[pid],(0,0,0),'ДУЛО',1,5)
+            rAWP=remoteWeapon('AWP','sniper','AWPHANDS.glb',remote_players[pid],(0,0,0),'ДУЛО')
             rAWP.Anims={
                 'IDLE':'AWPIDLE',
                 'SHOOT':'AWPSHOOT',
@@ -623,7 +637,7 @@ def handle_msg(line):
 
             
 
-
+    
 
 
 
@@ -812,7 +826,15 @@ threading.Thread(target=network_loop, daemon=True).start()
 
 
 # _____________________________________Обработка ввода_________________________________________
-
+Spawns=[Vec3(34.653232, -95.8432, 17.866027),
+Vec3(34.472625, -95.8432, -19.73507),
+Vec3(-39.487297, -95.84319, -43.604675),
+Vec3(-39.427974, -95.84319, 43.539264),
+Vec3(-34.25414, -88.8432, 18.252704),
+Vec3(-34.08104, -88.84319, -18.631246),
+Vec3(2.8399212, -88.843185, -44.441947),
+Vec3(28.306173, -88.84319, 37.437263),]
+spwn=0
 
 CD=False
 
@@ -834,7 +856,7 @@ Qe=False
 Ds=True
 STB=0
 def input(i):
-    global inAim,inStun,Qe,CD,Ds,STB
+    global inAim,inStun,Qe,CD,Ds,STB,Spawns,spwn
     
     if i == 'tab':
         LBbuttot_click()
@@ -842,6 +864,10 @@ def input(i):
     if not MyChar.Alive:
         return 
 
+    if i =='p':
+
+        player.position = Spawns[(spwn)%8]
+        spwn+=1
 
     
 
@@ -975,7 +1001,8 @@ def input(i):
                     elif b.entity.name=='map':
                         SpawnBulletHole(b.normal,b.world_point)
 
-                        spawn_sparks(b.world_point,Vec3(0, 0, 0))
+                        # spawn_sparks(b.world_point,Vec3(0, 0, 0))
+                        playEffect(fx_sparks,p_sparks,b.world_point)
 
 
             if MyChar.CurrentSlot.gun_type =='shotgun':
@@ -1090,7 +1117,8 @@ def update():
 
             elif b.entity.name=='map':
                 SpawnBulletHole(b.normal,b.world_point)
-                spawn_sparks(b.world_point,Vec3(0, 0, 0))
+                # spawn_sparks(b.world_point,Vec3(0, 0, 0))
+                playEffect(fx_sparks,p_sparks,b.world_point)
 
     if MyChar.CurrentSlot.gun_type=='shotgun'  and STB>0:
 
@@ -1125,7 +1153,8 @@ def update():
 
             elif b.entity.name=='map':
                 SpawnBulletHole(b.normal,b.world_point)
-                spawn_sparks(b.world_point,Vec3(0, 0, 0))
+                # spawn_sparks(b.world_point,Vec3(0, 0, 0))
+                playEffect(fx_sparks,p_sparks,b.world_point)
 
 
 
@@ -1186,21 +1215,21 @@ def update():
 
 
 
-    for s in sparks[:]:
-        s.age += time.dt
-        if s.age >= s.lifespan:
-            s.velocity=(0,0,0)
+    # for s in sparks[:]:
+    #     s.age += time.dt
+    #     if s.age >= s.lifespan:
+    #         s.velocity=(0,0,0)
 
-            sparks.remove(s)
-            SparksPool.append(s)
+    #         sparks.remove(s)
+    #         SparksPool.append(s)
 
-            s.visible=False
-            s.enabled=False
-            continue
-        s.position += s.velocity * time.dt
-        s.velocity -= Vec3(0, 5, 0) * time.dt
-        # s.scale *= 0.96
-        s.alpha = max(0, 1 - s.age / s.lifespan)
+    #         s.visible=False
+    #         s.enabled=False
+    #         continue
+    #     s.position += s.velocity * time.dt
+    #     s.velocity -= Vec3(0, 5, 0) * time.dt
+    #     # s.scale *= 0.96
+    #     s.alpha = max(0, 1 - s.age / s.lifespan)
 
 
   

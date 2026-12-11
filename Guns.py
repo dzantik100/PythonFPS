@@ -15,6 +15,157 @@ from panda3d.bullet import *
 # window.borderless = False
 from MyRaycast import my_shoot_raycast
 
+class remoteWeapon():
+    def __init__(self,name,gun_type,arms_actor,char,position,MainBoneName):
+        self.char=char
+        self.arms_actor=arms_actor
+        self.TorsoEntity=self.char.TorsoEntity
+        self.position=position
+
+        self.ArmsEntity=None
+        self.armsAnim=None
+
+        self.name = name
+        self.gun_type = gun_type   
+
+        self.MainBoneName=MainBoneName
+        
+        self.inAim=False
+
+
+        self.RifleShoot=Audio('RifleShoot.wav',loop=False,autoplay=False)
+        self.HandgunShoot=Audio('HandgunShoot.wav',loop=False,autoplay=False)
+        self.SniperShoot=Audio('SniperShoot.wav',loop=False,autoplay=False)
+        self.CShoot=Audio('CShoot.wav',loop=False,autoplay=False)
+
+        self.Anims={
+        'IDLE':None,
+        'SHOOT':None,
+        'RELOAD':None,
+        'APPEARENCE':None,
+        'AIM':None,
+        'AIMIDLE':None
+
+            }
+        
+    def equip(self,Ammo):#Создаем только визуальные части
+
+        
+
+        self.ArmsEntity=Entity(position = ((0,5.6,0) if self.char.IsCrouch==False else (0,3.9,0)) +self.position,parent=self.TorsoEntity)
+
+        self.ArmsEntity.setBin('fixed', 2)  
+
+
+        self.armsAnim=Actor(self.arms_actor)
+        self.armsAnim.reparent_to(self.ArmsEntity)
+
+
+        self.armsAnim.play(self.Anims['APPEARENCE'])
+
+
+
+        self.Effect=Entity(model='quad',
+                    texture='ShootEffect.png',
+                    # texture='FireEffect.png',
+                    scale=(1.0,1.0),
+                    parent=None,
+                    billboard=True,
+                    unlit=True,  
+                    enabled=False,
+                    always_on_top=False,
+                    )
+        
+
+
+
+        self.armsAnim.node().setBounds(OmniBoundingVolume())
+        self.armsAnim.node().setFinal(True)
+        for child in self.armsAnim.findAllMatches("**"):
+            child.node().setBounds(OmniBoundingVolume())
+            child.node().setFinal(True)
+
+        if self.MainBoneName:
+            self.MainBone=self.armsAnim.expose_joint(None, 'modelRoot',self.MainBoneName)
+            if self.MainBone:
+                self.MainBonePos=self.MainBone.getNetTransform().get_pos()
+                self.Effect.parent=self.MainBone
+                self.Effect.setBin('fixed', 1) 
+                # self.Effect.setDepthTest(False)
+                self.Effect.setDepthWrite(False)
+        
+
+                self.Effect.enabled=False
+
+
+        
+
+
+
+
+            
+        # self.BulletLight=PointLight(
+        #     parent=self.MainBone, # <-- главное: привязка к игроку
+        #     # position=self.MainBonePos, 
+        #     # color=color.orange,
+        #     color=color.black,
+        #     intensity=0, # яркость
+        #     radius=-10, # дальность действия
+
+        #     shadows=False 
+        #     )
+
+        # self.BulletLight._light.set_attenuation((0, 0, 1.10))
+        # # self.BulletLight.enabled=False
+
+
+    def delete(self):# Удаляем только визуальные части
+        
+        # if self.BulletLight:
+        #     for child in self.BulletLight.getChildren():
+        #         if isinstance(child.node(), PandaPointLight):
+        #             child.get_top().clearLight(child)   # снять регистрацию с render
+        #             child.removeNode()                  # убрать узел света
+        #     destroy(self.BulletLight)
+        #     self.BulletLight = None
+
+        if self.Effect:
+            destroy(self.Effect)
+
+        if self.ArmsEntity:
+            destroy(self.ArmsEntity) 
+            self.ArmsEntity=None
+
+        if self.armsAnim:
+            self.armsAnim.cleanup()
+            self.armsAnim=None
+
+
+    def remoteReload(self):
+        self.armsAnim.play(self.Anims['RELOAD'])
+        pass
+
+    def remoteShoot(self):
+        self.armsAnim.play(self.Anims['SHOOT'])
+        Sequence(
+            # Func(setattr,self.BulletLight,"color",color.orange),
+            Func(setattr,self.Effect,"enabled",True),
+            Wait(0.1),
+            Func(setattr,self.Effect,"enabled",False),
+            # Func(setattr,self.BulletLight,"color",color.black),
+            ).start()
+        pass
+
+    def update(self):
+
+        curentrAnim=self.armsAnim.getCurrentAnim()
+
+        if self.armsAnim:
+            if not curentrAnim:
+                self.armsAnim.loop(self.Anims['IDLE'])
+        pass
+
+     
 
 class weapon():
 
@@ -92,6 +243,7 @@ class weapon():
                 'AIMIDLE':None
 
             }
+
 
 
     def equip(self,Ammo):#Создаем только визуальные части
@@ -257,8 +409,8 @@ class weapon():
             # pyautogui.moveRel(0,-10)
 
             self.armsAnim.play(self.Anims['SHOOT'])
-            camera.shake(duration=0.1, magnitude=0.2)
-            # self.CurrentAmmo-=1
+            camera.shake(duration=0.2, magnitude=0.3)
+            self.CurrentAmmo-=1
             Ammo.text=self.CurrentAmmo
 
 
@@ -423,21 +575,6 @@ class weapon():
         if self.armsAnim:
             if not curentrAnim:
                 self.armsAnim.loop(self.Anims['IDLE'])
-        pass
-
-    def remoteReload(self):
-        self.armsAnim.play(self.Anims['RELOAD'])
-        pass
-
-    def remoteShoot(self):
-        self.armsAnim.play(self.Anims['SHOOT'])
-        Sequence(
-            # Func(setattr,self.BulletLight,"color",color.orange),
-            Func(setattr,self.Effect,"enabled",True),
-            Wait(0.1),
-            Func(setattr,self.Effect,"enabled",False),
-            # Func(setattr,self.BulletLight,"color",color.black),
-            ).start()
         pass
 
 
