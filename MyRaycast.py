@@ -37,7 +37,7 @@ def my_raycast(world, origin, direction=(0, 0, 1), distance=9999):
         world_normal = Vec3(result.getHitNormal())
 
 
-        # Ищем в сцене Entity, которой принадлежит этот физический узел
+
 
 
         hit_info = HitInfo(hit=True, distance=(world_point - p_from).length())
