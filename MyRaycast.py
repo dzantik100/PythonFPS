@@ -20,6 +20,20 @@ def init_bullet_map(map_entity):
     world.attachRigidBody(body)
     return world
 
+def init_bullet_hitbox(hitbox_entity,world,p_id):
+    half=Vec3(hitbox_entity.world_scale)/2
+    box=BulletBoxShape(Vec3(half.x,half.y,half.z))
+
+    body=BulletRigidBodyNode(hitbox_entity.name)
+    body.addShape(box)
+    body.setKinematic(True)
+    body.setPythonTag('entity',hitbox_entity)
+
+    # body.setPythonTag('pid',p_id)
+
+    np=hitbox_entity.attachNewNode(body)
+    world.attachRigidBody(body)
+    return np
 
 
 
@@ -68,13 +82,17 @@ def my_shoot_raycast(world, origin, direction=(0, 0, 1), distance=9999):
     hit_info = HitInfo(hit=True, distance=(world_point - p_from).length())
     
     # Получаем привязанную Entity напрямую
+    # if hit_node.hasPythonTag('entity'):
+    #     hit_info.entity = hit_node.getPythonTag('entity')
+    # else:
+    #     for e in scene.entities:
+    #         if any(child.node() == hit_node for child in e.getChildren()):
+    #             hit_info.entity = e
+    #             break
     if hit_node.hasPythonTag('entity'):
-        hit_info.entity = hit_node.getPythonTag('entity')
-    else:
-        for e in scene.entities:
-            if any(child.node() == hit_node for child in e.getChildren()):
-                hit_info.entity = e
-                break
+            hit_info.entity = hit_node.getPythonTag('entity')
+
+
 
     hit_info.world_point = world_point
     hit_info.point = world_point

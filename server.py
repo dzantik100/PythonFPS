@@ -131,23 +131,27 @@ def handle(client):
             elif text.startswith('hit:'):
                 broadcast(text + '\n', sender=client)
 
-            elif text.startswith('team:'):
-                broadcast(text + '\n', sender=client)
-    
-                parts = text.split(':')
-                if len(parts) == 3:
-                    pid = parts[1].strip()
-                    team = parts[2].strip()
-                    if team == 'Team1':
+            elif text.startswith('buy:'):
+                parts=text.split(':')
+                p_id=parts[1]
+                gun=parts[3]
+                p_cash=int(parts[5])
+                price=int(parts[7])
 
 
-                        TABLE[pid]["team"]="TEAM1"
+                if p_cash>=price:
+                    p_cash-=price
 
+                    print(p_cash,price)
+                    msg = f"s_buy:{gun}:cash:{p_cash}:p_id:{p_id}\n"
 
-                    elif team == 'Team2':
- 
+                    print(msg)
 
-                        TABLE[pid]["team"]="TEAM2"
+                    # client.sendall(msg.encode('UTF-8'))
+                    broadcast(msg)
+                else:
+                    pass
+                    # return
 
 
 
