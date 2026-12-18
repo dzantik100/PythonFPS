@@ -1,18 +1,19 @@
-
-from ursina.prefabs.first_person_controller import FirstPersonController
 import inspect
 from ursina import *
 from MyRaycast import my_raycast,init_bullet_map
-
+from EventClass import *
 
 
 class FirstPersonController(Entity):
     def __init__(self, map,**kwargs):
         self.cursor = Entity(parent=camera.ui, model='quad', color=color.pink, scale=.008, rotation_z=45)
         super().__init__()
-        self.speed = 5
+        # self.speed = 13
         self.height = 3
         self.camera_pivot = Entity(parent=self, y=self.height)
+
+        self.speed = 33
+        self.max_speed=30
 
         camera.parent = self.camera_pivot
         camera.position = (0,0,0)
@@ -32,6 +33,14 @@ class FirstPersonController(Entity):
         self.jump_up=False
         self.map=map
 
+        self.inAim=False
+        self.Crouch=False
+
+
+        self.velocity=Vec3(0,0,0)
+        
+        self.accel=0
+
         # _=Entity()
         # mouse.traverse_target=_
         mouse.raycast=False
@@ -39,13 +48,16 @@ class FirstPersonController(Entity):
 
         self.FallSound=Audio('Fall.wav',loop=False,autoplay=False)
 
+        AimEvent.Connect(self.aim_t)
+        
+        CrouchEvent.Connect(self.is_cr)
+
+        self.camera=camera
+
+        
 
 
-           
-
-
-
-
+        
 
 
 
@@ -53,13 +65,38 @@ class FirstPersonController(Entity):
         for key, value in kwargs.items():
             setattr(self, key ,value)
 
-        # make sure we don't fall through the ground if we start inside it
-        # if self.gravity:
-        #     ray = raycast(self.world_position+(0,self.height,0), self.down, ignore=(self,))
-        #     if ray.hit:
-        #         self.y = ray.world_point.y
+
+
 
     def update(self):
+
+        
+        self.rotation_y += mouse.velocity[0] * self.mouse_sensitivity[1]
+
+        self.camera_pivot.rotation_x -= mouse.velocity[1] * self.mouse_sensitivity[0]
+        self.camera_pivot.rotation_x= clamp(self.camera_pivot.rotation_x, -90, 90)
+
+
+
+
+
+
+
+   
+
+
+
+
+
+
+
+
+    def update(self):
+
+        
+        
+
+        
         self.rotation_y += mouse.velocity[0] * self.mouse_sensitivity[1]
 
         self.camera_pivot.rotation_x -= mouse.velocity[1] * self.mouse_sensitivity[0]
@@ -69,6 +106,17 @@ class FirstPersonController(Entity):
             self.forward * (held_keys['w'] - held_keys['s'])
             + self.right * (held_keys['d'] - held_keys['a'])
             ).normalized()
+
+        f=(held_keys['w'] - held_keys['s'])
+        s=(held_keys['d'] - held_keys['a'])
+        
+        
+        wishdir=camera.forward*f+camera.right*s
+        wishdir.y=0
+        if wishdir.length()>0:
+            wishdir=wishdir.normalized()
+
+        
         
         if self.direction.length()>0:
 
@@ -79,46 +127,43 @@ class FirstPersonController(Entity):
             # wall_ray=raycast( # 6.7%
                 world= self.map,
                 origin=wallr_pos+Vec3(0,.5,0), 
-                            direction=Vec3(0,1,0), 
-                            # ignore=(self,), 
-                            distance=self.height - .1, 
-                            # traverse_target=self.map,
-                            # debug=False,
-                            # debug=True,
+                direction=Vec3(0,1,0), 
+                # ignore=(self,), 
+                distance=self.height - .1, 
+                # traverse_target=self.map,
+                # debug=False,
+                # debug=True,
 
-                            )
+                )
+
 
             feet_ray = my_raycast(
-            # feet_ray=raycast( # 8.0%
+
                 world= self.map,
                 origin=self.position+Vec3(0,0.5,0), 
-                            direction=self.direction, 
-                            # ignore=(self,), 
-                            # traverse_target=self.map,
-                            distance=.5, 
-                            # debug=False,
-                            #    debug=True,
-                            )
+                    direction=self.direction, 
+
+                    distance=.5, 
+
+                    )
             
             left_ray=my_raycast(
-            # left_ray=raycast(    # 8.9%
+
                 world= self.map,
                 origin=self.position+Vec3(0,0.5,0), 
                     direction=Vec3(self.direction.z,0,-self.direction.x), 
-                    # ignore=(self,), 
-                    # traverse_target=self.map,
+
                     distance=.5, 
-                    # debug=True,
+
                     )
             right_ray=my_raycast(
-            # right_ray=raycast(  # 8.6%
+
                 world= self.map,
                 origin=self.position+Vec3(0,0.5,0), 
                     direction=Vec3(-self.direction.z,0,self.direction.x), 
-                    # ignore=(self,), 
-                    # traverse_target=self.map,
+
                     distance=.5, 
-                    # debug=True,
+
                     )
 
 
@@ -158,14 +203,13 @@ class FirstPersonController(Entity):
 
 
         if self.gravity:
-            # gravity
+
             ray =my_raycast( 
-            # ray =raycast( # 10.1%,
+
                 world= self.map,
                 origin=self.world_position+(0,self.height,0),
                 direction=self.down,
-                # ignore=(self,),
-                # traverse_target=self.map,
+
                 distance=self.height+1,
                 
                 # debug=True,
@@ -250,3 +294,31 @@ class FirstPersonController(Entity):
     def on_disable(self):
         mouse.locked = False
         self.cursor.enabled = False
+
+
+    def is_cr(self,a):
+        self.Crouch=a
+        self.speedChange()
+
+    def aim_t(self,b):
+        self.inAim=b
+        self.speedChange()
+        
+    
+    
+    def speedChange(self):
+        # print('InAim:',self.inAim,'      ','Crouch:',self.Crouch)
+
+        if self.Crouch==True and self.inAim==True:
+            self.speed=1
+            # player.speed-=8
+            return
+        if self.Crouch==True:
+            self.speed=5
+            # player.speed-=3
+            return
+        if self.inAim==True:
+            self.speed=3
+            # player.speed-=5
+            return
+        self.speed=13

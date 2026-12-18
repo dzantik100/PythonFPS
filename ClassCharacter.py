@@ -2,11 +2,14 @@ from ursina import *
 from ursina.prefabs.first_person_controller import FirstPersonController
 
 from direct.actor.Actor import Actor
+from EventClass import *
 # app = Ursina()
 # Sky()
 # window.borderless = False
 
-Char_Model=Actor('TORSO3.01.glb')
+from MyRaycast import *
+
+Char_Model=Actor('TORSO3.2.glb')
 
 class Character(Entity):
     def __init__(self):
@@ -40,8 +43,8 @@ class Character(Entity):
 
 
 
-        self.StepSound=Audio('Steps.wav',loop=True,autoplay=False)
-
+        self.StepSound=Audio('Steps2.wav',loop=True,autoplay=False)
+        self.StepSound.volume=0.5
         self.isAud=False
 
 
@@ -77,6 +80,7 @@ class Character(Entity):
     def CrouchSwitch(self,action):
    
         if action=='crouch':
+            # CrouchEvent.Fire(True)
 
             self.IsCrouch=True
             if self.CurrentAnimsPack!=self.CrouchTorsoAnims:
@@ -90,6 +94,8 @@ class Character(Entity):
                 self.CrouchOn()
             
         else:
+            # CrouchEvent.Fire(False)
+
             if self.CurrentAnimsPack!=self.TorsoAnims:
                 self.IsCrouch=False
                 self.CurrentAnimsPack=self.TorsoAnims
@@ -168,18 +174,7 @@ class Character(Entity):
 
 
 
-    def speedChange(self,player):
-        if self.CurrentSlot:
-            if self.IsCrouch and self.CurrentSlot.inAim:
-                player.speed=1
-                return
-            if self.IsCrouch:
-                player.speed=5
-                return
-            if self.CurrentSlot.inAim:
-                player.speed=3
-                return
-            player.speed=10
+
 
 
 
@@ -239,13 +234,15 @@ def setHeadHitbox(pid,Head):
     position=(0, 0.75, 0),
     # origin=(0,-1.5,0),
     parent =Head,
-    collider='mesh',
+    collider='box',
     color=color.green,
     visible=False
     )
     return hitbox
 
 class RemoteCharacter(Character):
+
+
     def __init__(self,pid=None):
         super().__init__()
         pass
@@ -254,6 +251,8 @@ class RemoteCharacter(Character):
         self.Hitbox=setHitbox(pid,self.TorsoEntity)
         self.head.visible=True
         self.HeadHitbox=setHeadHitbox(pid,self.head)
+        
+
 
 
     def CrouchOf(self):
@@ -274,6 +273,8 @@ class RemoteCharacter(Character):
         if to_target_position.length()>0.1:
             self.TorsoEntity.position+=to_target_position*min(1,time.dt*10)
         self.movementUpdate(self.dirVektor)
+
+
 
             
                 

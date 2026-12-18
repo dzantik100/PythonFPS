@@ -15,6 +15,15 @@ from panda3d.bullet import *
 # window.borderless = False
 from MyRaycast import my_shoot_raycast
 
+
+from EventClass import *
+
+
+
+
+
+
+
 class remoteWeapon():
     def __init__(self,name,gun_type,arms_actor,char,position,MainBoneName):
         self.char=char
@@ -31,6 +40,7 @@ class remoteWeapon():
         self.MainBoneName=MainBoneName
         
         self.inAim=False
+
 
 
         self.RifleShoot=Audio('RifleShoot.wav',loop=False,autoplay=False)
@@ -171,7 +181,7 @@ class weapon():
 
     
 
-    def __init__(self,name,gun_type,damage,MaxAmmo,distanse,arms_actor,char,position,MainBoneName,shootCD,reloadCD,world):
+    def __init__(self,name,gun_type,damage,MaxAmmo,distanse,arms_actor,char,position,MainBoneName,shootCD,reloadCD,world,sound=None,spread=1):
 
         self.char=char
         self.arms_actor=arms_actor
@@ -193,8 +203,7 @@ class weapon():
         self.MainBoneName=MainBoneName
         self.world=world
 
-        
-        
+        self.spread=spread
 
         self.CurrentAmmo=self.MaxAmmo
         self.distanse=distanse
@@ -304,30 +313,30 @@ class weapon():
 
 
             
-        # self.BulletLight=PointLight(
-        #     parent=self.MainBone, # <-- главное: привязка к игроку
-        #     # position=self.MainBonePos, 
-        #     # color=color.orange,
-        #     color=color.black,
-        #     intensity=0, # яркость
-        #     radius=-10, # дальность действия
+        self.BulletLight=PointLight(
+            parent=self.MainBone, # <-- главное: привязка к игроку
+            # position=self.MainBonePos, 
+            # color=color.orange,
+            color=color.black,
+            intensity=0, # яркость
+            radius=-30, # дальность действия
 
-        #     shadows=False 
-        #     )
+            shadows=False 
+            )
 
-        # self.BulletLight._light.set_attenuation((0, 0, 1.10))
-        # # self.BulletLight.enabled=False
+        self.BulletLight._light.set_attenuation((0, 0, 1.10))
+        # self.BulletLight.enabled=False
 
 
     def delete(self):# Удаляем только визуальные части
         
-        # if self.BulletLight:
-        #     for child in self.BulletLight.getChildren():
-        #         if isinstance(child.node(), PandaPointLight):
-        #             child.get_top().clearLight(child)   # снять регистрацию с render
-        #             child.removeNode()                  # убрать узел света
-        #     destroy(self.BulletLight)
-        #     self.BulletLight = None
+        if self.BulletLight:
+            for child in self.BulletLight.getChildren():
+                if isinstance(child.node(), PandaPointLight):
+                    child.get_top().clearLight(child)   # снять регистрацию с render
+                    child.removeNode()                  # убрать узел света
+            destroy(self.BulletLight)
+            self.BulletLight = None
 
         if self.Effect:
             destroy(self.Effect)
@@ -354,7 +363,7 @@ class weapon():
         world=self.world,
         
         origin=self.Dul.world_position,
-        direction=direction+(random.randint(-10,10)/500,random.randint(-10,10)/500,random.randint(-10,10)/500),
+        direction=direction+(random.randint(-10,10)*self.spread/500,random.randint(-10,10)*self.spread/500,random.randint(-10,10)*self.spread/500),
         distance=self.distanse,
         # debug=True
         )
@@ -386,6 +395,7 @@ class weapon():
 
 
 
+
         if self.CD==True:
             return
         Sequence(
@@ -396,20 +406,24 @@ class weapon():
 
         if  self.CurrentAmmo>0:
 
+            
+            # mouse.y+=0.02 # if self.inAim==True else 0.02
+            # mouse.x+=random.uniform(-0.01,0.01)
+
 
 
             Sequence(
-            # Func(setattr,self.BulletLight,"color",color.orange),
+            Func(setattr,self.BulletLight,"color",color.orange),
             Func(setattr,self.Effect,"enabled",True),
             Wait(0.1),
             Func(setattr,self.Effect,"enabled",False),
-            # Func(setattr,self.BulletLight,"color",color.black),
+            Func(setattr,self.BulletLight,"color",color.black),
             ).start()
 
             # pyautogui.moveRel(0,-10)
-
+            self.armsAnim.setPlayRate(5,self.Anims['SHOOT'])
             self.armsAnim.play(self.Anims['SHOOT'])
-            camera.shake(duration=0.2, magnitude=0.3)
+            # camera.shake(duration=0.2, magnitude=0.3)
             self.CurrentAmmo-=1
             Ammo.text=self.CurrentAmmo
 
@@ -449,11 +463,11 @@ class weapon():
         if  self.CurrentAmmo>0:
 
             Sequence(
-            # Func(setattr,self.BulletLight,"color",color.orange),
+            Func(setattr,self.BulletLight,"color",color.orange),
             Func(setattr,self.Effect,"enabled",True),
             Wait(0.1),
             Func(setattr,self.Effect,"enabled",False),
-            # Func(setattr,self.BulletLight,"color",color.black),
+            Func(setattr,self.BulletLight,"color",color.black),
             ).start()
                                     
             self.armsAnim.play(self.Anims['SHOOT'])
@@ -549,12 +563,14 @@ class weapon():
                 player.mouse_sensitivity = Vec2(10, 10)  
                 camera.fov=20
                 player.sensitivity = 10
+                AimEvent.Fire(True)
 
             else:
                 self.inAim=False
                 self.Scope.visible=False
                 camera.fov=120
                 player.mouse_sensitivity = Vec2(40, 40)  
+                AimEvent.Fire(False)
 
             pass
         else:
@@ -562,11 +578,18 @@ class weapon():
                 camera.fov=40
                 self.inAim=True
                 player.mouse_sensitivity = Vec2(20, 20) 
+                AimEvent.Fire(True)
             else:
                 camera.fov=120
                 self.inAim=False
                 player.mouse_sensitivity = Vec2(40, 40)  
+                AimEvent.Fire(False)
                 pass
+
+    def renew(self,ammo,player,camera):
+        # ammo.text=str(self.MaxAmmo)
+        self.CurrentAmmo=self.MaxAmmo
+        self.aim(player,True,camera)
 
     def update(self):
 

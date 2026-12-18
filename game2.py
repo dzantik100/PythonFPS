@@ -19,9 +19,12 @@ from panda3d.core import PointLight as PandaPointLight
 from panda3d.bullet import BulletWorld, BulletPlaneShape, BulletRigidBodyNode,BulletTriangleMesh,BulletTriangleMeshShape,BulletBoxShape,BulletSphereShape
 from panda3d.core import Point3, Vec3, GeomNode
 # from panda3d.core import OmniBoundingVolume
-from MyRaycast import my_raycast,init_bullet_map
+from MyRaycast import *
 from ParticleSystem import *
+from EventClass import *
 
+# from panda3d.bullet import BulletDebugNode
+# from ursina import application
 
 # ________________________________Сетевые переменные__________________________________________________________
 
@@ -66,6 +69,22 @@ def ConnectToServer():
 # loadPrcFileData('', 'textures-power-2 down')   
 # loadPrcFileData('', 'texture-compression #t')  
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 remote_players = {}
         
 recv_buffer = ""
@@ -90,15 +109,16 @@ sky = Sky(
     # texture='sky_sunset'
     )   
 sky.color = color.rgba(255, 150, 120, 255)  
+# sky.set_shader_off()
 sun = DirectionalLight(
     y=60, z=60,
     rotation=(70, -45, 0),   
     # shadows=True,
-    shadow_map_resolution=2048,
-    color=color.white,
+    shadow_map_resolution=2,
+    color=color.white*0.8,
 )
 sun.look_at(Vec3(1, -1, 1))
-ambient_light = AmbientLight(color=color.rgba(50, 50, 100, 255))
+ambient_light = AmbientLight(color=color.rgba(50, 50, 100, 255)*1.0)
 
 
 sun.reparent_to(scene)
@@ -111,15 +131,16 @@ pipeline = simplepbr.init(
 
     msaa_samples=0,          # количество сэмплов MSAA (антиалиасинг)
 
-    # shadow_bias=0.000,   
+    # shadow_bias=2.000,   
 
     exposure=-0.0,            # >0 осветлить сцену, <0 затемнить (до тонмаппинга)
     enable_fog=False,        # экспоненциальный туман
 
-    # env_map="path/to/env.hdr",  # HDR-карта окружения для IBL-освещения
+    # env_map="my_sky.hdr", 
     use_emission_maps=False,     # карты свечения
     use_occlusion_maps=False,   # ambient occlusion из metal-roughness карты
-    # enable_fog = True
+    # enable_fog = True,
+
 )
 
 # pipeline.shadow_map_resolution = 2048
@@ -148,12 +169,25 @@ arena = Entity(
 moveWorld=init_bullet_map(arena)
 shootWorld=init_bullet_map(arena)
 
+
+
+
+# debug_node = BulletDebugNode('Debug')
+# debug_node.set_show_wireframe(True)
+# debug_node.set_show_constraints(True)
+# debug_node.set_show_normals(False)
+# debug_node.set_show_bounding_boxes(True)
+
+# render_np = application.base.render
+# debug_np = render_np.attach_new_node(debug_node)
+# shootWorld.setDebugNode(debug_np.node())
+
 player = FirstPersonController(moveWorld)
 player.cursor.visible = False
 player.gravity = 0.8
 player.jump_height = 3
-player.mouse_sensitivity = Vec2(50, 50)  
-player.speed = 13
+# player.mouse_sensitivity = Vec2(50, 50)  
+# player.speed = 13
 # mouse.raycast=False
 
 camera.fov=120
@@ -164,21 +198,30 @@ player.height=3
 # player.camera_pivot.y =5
 # player.camera_pivot.z =-3
 
+
 MyChar=LocalCharacter(player)
 MyChar.head.visible=False
 # MyChar.TorsoEntity.parent=player
 # MyChar.TorsoEntity.visible=False
 
+M4A1=weapon('M4A1','rifle',1,30,120,'M4A1HANDS.glb',MyChar,(0,0,0),'ДУЛО',0.1,3,shootWorld,spread=2)
+M4A1.Anims={
+    'IDLE':'M4A1IDLE',
+    'SHOOT':'M4A1SHOOT',
+    'RELOAD':'M4A1RELOAD',
+    'APPEARENCE':'M4A1APPEARENCE',
+    # 'AIM':'M4AAIM',
+    # 'AIMIDLE':'M4AAIMIDLE',
+}
 
-
-Ak47=weapon('Ak47','rifle',10,30,120,"AK47HANDS.glb",MyChar,(0,0,0),'ДУЛО',0.1,3,shootWorld)
+Ak47=weapon('Ak47','rifle',10,30,120,"AK47HANDS1.glb",MyChar,(0,0,0),'ДУЛО',0.10,3,shootWorld,spread=4)
 Ak47.Anims={
     'IDLE':'AK47IDLE',
     'SHOOT':'AK47SHOOT',
     'RELOAD':'AK47RELOAD',
     'APPEARENCE':'AK47APPEARENCE',
-    'AIM':'AK47AIM',
-    'AIMIDLE':'AK47AIMIDLE',
+    # 'AIM':'AK47AIM',
+    # 'AIMIDLE':'AK47AIMIDLE',
 }
 Deagle=weapon('Deagle','gun',25,10,120,"DEAGLEHANDS.glb",MyChar,(0,0,0),'ДУЛО',0.13,3,shootWorld)
 Deagle.Anims={
@@ -202,21 +245,29 @@ AWP.Anims={
     'APPEARENCE':'AWPAPPEARENCE'
 }
 
-Knife=weapon('Knife','gun',70,999,3,'KNIFEHANDS.glb',MyChar,(0,0,0),'ДУЛО',0.5,0,shootWorld)
-Knife.Anims={
-    'IDLE':'KNIFEIDLE',
-    'SHOOT':'KNIFEHIT',
-    'APPEARENCE':'KNIFEAPPEARENCE'
+# Knife=weapon('Knife','gun',70,999,3,'KNIFEHANDS.glb',MyChar,(0,0,0),'ДУЛО',0.5,0,shootWorld)
+# Knife.Anims={
+#     'IDLE':'KNIFEIDLE',
+#     'SHOOT':'KNIFEHIT',
+#     'APPEARENCE':'KNIFEAPPEARENCE'
+# }
+
+
+Weapons={
+    'Ak47':Ak47,
+    'M4A1':M4A1,
+    'AWP':AWP,
+    'Deagle':Deagle,
+    'BenelliM4':BenelliM4,
+
+
 }
-
-
-
 
 
 #___________________________Инвентарь
 MyChar.slots={
     '1':Ak47,
-    '2':BenelliM4,
+    '2':M4A1,
     '3':Deagle,
     }
 CurrentSlot=None
@@ -322,13 +373,14 @@ BigM=Entity(
 
 
 
-#____________________________МЕНЮ____________________________________
+#____________________________МЕНЮ______________________________________________________________________________________________
+
 
 lobbyMode=False
 currentStep=None
 lastStep=None
-
-a= Text(
+My_cash=10000
+Shop= Text(
 
     text = '',
     
@@ -336,51 +388,78 @@ a= Text(
     color = color.orange,
     visible =False
 )
-      
-
+    
 def LOBBY(i):
-    slots = {'Team':None,"Weapon1":"Ak47","Weapon2":"Deagle","Weapon3":"Knife"}
-    global lobbyMode,currentStep,lastStep,a
-    steps={"1 - gun":["1 - Deagle",],
-           "2 -rifle":["1 - Ak47",],
-           "3 - sniper_rifle":["1 - AWP"],
-           "4 - shotgun":["1 - BenelliM4"],}
+    slots = {"gun":"Deagle","Weapon":"Ak47","Knife":"Knife"}
+    price='0$'
+    global lobbyMode,currentStep,lastStep,Shop,My_cash
+    steps={"1 - gun":["1 - Deagle 700$",],
+           "2 - rifle":["1 - Ak47 1300$","2 - M4A1 1500$"],
+           "3 - sniper_rifle":["1 - AWP 2100$"],
+           "4 - shotgun":["1 - BenelliM4 1400$"],}
     
     if i == "start"and lobbyMode==False:
         lobbyMode=True
-        a.visible = True
+        Shop.visible = True
+
 
     elif i == 'start' and lobbyMode!=False:
         lobbyMode = False
-        a.visible=False
+        Shop.visible=False
+
 
     elif i =='0':
 
         currentStep=None
 
     else: 
-        if not currentStep:
+        if not currentStep: #  Если мы еще в "главном" меню то выбипаем категорию
             for k in steps:
                 if k[0]==i:
-                    print(k[4:])
+                    # print(k[4:])
                     currentStep=k
 
+
         else:
-            print("внутри")
-            for j in steps[currentStep]:
+            # print("внутри")
+            for j in steps[currentStep]: # уже внутри категории выбираем оружие
                 if j[0]==i:
-                    print(j[4:],currentStep[4:])
-                    slots[currentStep[4:]]=j[4:]
+                    # print(j[4:],currentStep[4:])
+                    # print(j[0],currentStep[4:],steps[currentStep],currentStep)
+                    if currentStep[4:]!='gun':
+                        slots["Weapon"]=j[4:].split()[0]
+                        price=j[4:].split()[1]
+                    else:
+                        slots[currentStep[4:]]=j[4:].split()[0]
+                        price=j[4:].split()[1]
                     currentStep=None
+
+                    # print(slots)
+                    # print(My_cash,price,int(price[:-1]))
+
+                    msg = f"buy:{my_id}:slot:{j[4:].split()[0]}:MyCash:{My_cash}:price:{int(price[:-1])}\n"
+                    # print(msg,'LOBBY')
+                    try:
+                        sock.sendall(msg.encode('utf-8'))
+                    except:
+                        pass
+
+                    # return slots
+                                    
+
+
+
 
                             
     nyt=""
     for k in (steps[currentStep] if currentStep else steps):
         nyt+=k+"\n"
     nyt+='0 - back'
-    a.text = nyt 
+    Shop.text = nyt 
+    
 
-    return slots
+
+
 
 
 #_____________________________________________________
@@ -541,41 +620,7 @@ def spawn_blood(origin, normal, count=5):
 
 # ______________________________________________________________________________________________
 
-# SparksPool=[]
-# for i in range(300):
-#     spark = Entity(
-#     texture='Sparkle3.png',  
-#     model='quad',
-#     scale=uniform(0.1, 0.3),
-#     billboard=True,
-#     position=(0,-100,0),
-#     unlit=True,   
 
-#     enabled=False            
-#         )
-#     SparksPool.append(spark)
-
-# sparks = []
-
-# def spawn_sparks(origin, normal, count=3):
-#     # for _ in range(count):
-#     i=0
-#     while i<count and len(SparksPool)>0:
-#         vel = (
-#             normal * uniform(2, 4) +
-#             Vec3(uniform(-1.5, 1.5), uniform(0, 2), uniform(-1.5, 1.5))
-#         )
-#         s=SparksPool[0]
-
-#         SparksPool.remove(s)
-#         s.visible=True
-#         s.enabled=True
-#         s.position=origin
-#         s.velocity = vel
-#         s.lifespan = uniform(0.6, 1.2)
-#         s.age = 0
-#         sparks.append(s)
-#         i+=1
 
 fx_sparks,p_sparks=createSpriteParticles('Sparkle3.png')
 
@@ -586,7 +631,7 @@ RevTimer=0
 RedBgTimer=0
 # Функция обработки одного целого сообщения (без \n). Вызывается для каждой строки, пришедшей от сервера
 def handle_msg(line):
-    global RedBgTimer,RevTimer
+    global RedBgTimer,RevTimer,My_cash,shootWorld,rWeapons
 
     
 
@@ -600,10 +645,16 @@ def handle_msg(line):
             
             remote_players[pid].CurrentSlot=None
 
+            remote_players[pid].h_body=init_bullet_hitbox(remote_players[pid].Hitbox,shootWorld,pid)
+            remote_players[pid].hh_body=init_bullet_hitbox(remote_players[pid].HeadHitbox,shootWorld,pid)
+
+
+
+    
 
 
                         
-            rAk47=remoteWeapon('Ak47','rifle',"AK47HANDS.glb",remote_players[pid],(0,0,0),'ДУЛО')
+            rAk47=remoteWeapon('Ak47','rifle',"AK47HANDS1.glb",remote_players[pid],(0,0,0),'ДУЛО')
             rAk47.Anims={
                 'IDLE':'AK47IDLE',
                 'SHOOT':'AK47SHOOT',
@@ -633,21 +684,31 @@ def handle_msg(line):
                 'RELOAD':'AWPRELOAD',
                 'APPEARENCE':'AWPAPPEARENCE'
             }
+            rM4A1=remoteWeapon('M4A1','sniper','M4A1HANDS.glb',remote_players[pid],(0,0,0),'ДУЛО')
+            rM4A1.Anims={
+                'IDLE':'M4A1IDLE',
+                'SHOOT':'M4A1SHOOT',
+                'RELOAD':'M4A1RELOAD',
+                'APPEARENCE':'M4A1APPEARENCE'
+            }
 
-
-            
-
-    
+            rWeapons={
+                'Ak47':rAk47,
+                'M4A1':rM4A1,
+                'AWP':rAWP,
+                'Deagle':rDeagle,
+                'BenelliM4':rBenelliM4,
+                    }
 
 
 
 
             remote_players[pid].slots={
-                    '1':rAWP,
-                    '2':rDeagle,
-                    '3':rBenelliM4,
+                    '1':rAk47,
+                    '2':rM4A1,
+                    '3':rDeagle,
                     }
-            changeSlot(1,remote_players[pid])
+            changeSlot(2,remote_players[pid])
             print(f"[+] Игрок {pid} присоединился")
 
 
@@ -662,6 +723,10 @@ def handle_msg(line):
                 if pid in remote_players:
                     x, y, z = map(float, coords.split(','))
                     remote_players[pid].target= Vec3(x, y, z)
+
+
+                    print(MyChar.TorsoEntity.world_position-Vec3(x, y, z))
+
 
         if rot.startswith('rot:'):
             parts = rot.split(':',2)
@@ -768,11 +833,12 @@ def handle_msg(line):
             k_pl=remote_players[k_id]
 
             k_pl.TorsoEntity.visible=False
+            
 
-
-            k_pl.Hitbox.enabled = False
-            k_pl.HeadHitbox.enabled = False
-
+            shootWorld.removeRigidBody(k_pl.h_body.node())
+            k_pl.h_body.removeNode()
+            shootWorld.removeRigidBody(k_pl.hh_body.node())
+            k_pl.hh_body.removeNode()
 
 
 
@@ -783,11 +849,38 @@ def handle_msg(line):
         if len(parts)==2:
             s_id=parts[1]
 
-            remote_players[s_id].TorsoEntity.visible=True
-
-
             remote_players[s_id].Hitbox.enabled = True
             remote_players[s_id].HeadHitbox.enabled= True
+
+            remote_players[s_id].TorsoEntity.visible=True
+
+            remote_players[s_id].h_body = init_bullet_hitbox(remote_players[s_id].Hitbox, shootWorld, s_id)
+            remote_players[s_id].hh_body = init_bullet_hitbox(remote_players[s_id].HeadHitbox, shootWorld, s_id)
+
+             
+    elif line.startswith('s_buy:'):
+        # print(line,"!!!!!!!!!!!!!!")
+        parts = line.split(':')
+        gun=parts[1]
+        p_id=parts[5]
+        if p_id==my_id:
+            #cash=parts3
+            My_cash=parts[3]
+
+
+            MyChar.slots[str(2)]=Weapons[gun]
+            Weapons[gun].renew(Ammo,player,camera)
+            changeSlot(2,MyChar)
+
+            Ammo.text=MyChar.CurrentSlot.CurrentAmmo
+
+
+
+            # print(MyChar.slots[gun],gun,My_cash)
+        else:
+            remote_players[p_id].slots[str(2)]=rWeapons[gun]
+            changeSlot(2,remote_players[p_id])
+    
 
 
 
@@ -866,8 +959,15 @@ def input(i):
 
     if i =='p':
 
-        player.position = Spawns[(spwn)%8]
-        spwn+=1
+        # player.position = Spawns[(spwn)%8]
+        # spwn+=1
+        player.position=random.choice(Spawns)
+
+    if i=='l':
+        for i in MyChar.slots.values():
+            # print(i)
+            i.renew(Ammo,player,camera)
+            Ammo.text=MyChar.CurrentSlot.CurrentAmmo
 
     
 
@@ -876,7 +976,7 @@ def input(i):
         LOBBY("start")
 
     if i in ['1','2','3','4','5','6','7','8','9','0'] and lobbyMode==True:
-        LOBBY(int(i))
+        LOBBY(i)
 
     elif i in ['1','2','3'] and not lobbyMode :
         changeSlot(int(i),MyChar)
@@ -936,94 +1036,98 @@ def input(i):
 
 
 
-    if MyChar.TorsoEntity.enabled==True:
-        if i =='r' and not inStun:
+    # if MyChar.TorsoEntity.enabled==True:
+    if i =='r' and not inStun:
+        
+        MyChar.CurrentSlot.reload(Ammo)
+        msg = f"reload:{my_id}\n"
+        try:
+            sock.sendall(msg.encode('utf-8'))
+        except:
+            pass
             
-            MyChar.CurrentSlot.reload(Ammo)
-            msg = f"reload:{my_id}\n"
-            try:
-                sock.sendall(msg.encode('utf-8'))
-            except:
-                pass
-            
 
 
 
 
-        if i =='right mouse down' and not inStun:
-            if not inAim:
-                inAim=True
-            else:
-                inAim=False
+    if i =='right mouse down' and not inStun:
+        if not inAim:
 
-            MyChar.CurrentSlot.aim(player,inAim,camera)
-            MyChar.speedChange(player)
+            inAim=True
+            # AimEvent.Fire(True)
+        else:
+            inAim=False
+            # AimEvent.Fire(False)
+
+        MyChar.CurrentSlot.aim(player,inAim,camera)
+        # MyChar.speedChange(player)
 
 
 
 
 
-        if i =='left mouse down':
+    if i =='left mouse down':
 
-  
 
-            if MyChar.CurrentSlot.gun_type =='gun' or MyChar.CurrentSlot.gun_type =='sniper':
 
-                b=MyChar.CurrentSlot.GunShoot(Ammo,camera,player)
-                if MyChar.CurrentSlot.CurrentAmmo>0:
-                    msg = f"shoot:{my_id}\n"
+        if MyChar.CurrentSlot.gun_type =='gun' or MyChar.CurrentSlot.gun_type =='sniper':
+
+            b=MyChar.CurrentSlot.GunShoot(Ammo,camera,player)
+            if MyChar.CurrentSlot.CurrentAmmo>0:
+                msg = f"shoot:{my_id}\n"
+                try:
+                    sock.sendall(msg.encode('utf-8'))
+                except:
+                    pass
+
+            if b:
+                
+
+        
+                if b.entity.name=='hitbox':
+
+                    spawn_blood(b.world_point,Vec3(0, 0, 0))
+                    pid= b.entity.Pid
+                    msg = f"hit:{pid}:{my_id}:{MyChar.CurrentSlot.damage}\n"
+                    try:
+                        sock.sendall(msg.encode('utf-8'))
+                    except:
+                        pass
+                elif b.entity.name=='head_hitbox':
+                    spawn_blood(b.world_point,Vec3(0, 0, 0))
+                    pid= b.entity.Pid
+                    msg = f"hit:{pid}:{my_id}:{(MyChar.CurrentSlot.damage)*3}\n"
                     try:
                         sock.sendall(msg.encode('utf-8'))
                     except:
                         pass
 
-                if b:
+                elif b.entity.name=='map':
+                    SpawnBulletHole(b.normal,b.world_point)
+
+                    # spawn_sparks(b.world_point,Vec3(0, 0, 0))
+                    playEffect(fx_sparks,p_sparks,b.world_point)
+
+
+        if MyChar.CurrentSlot.gun_type =='shotgun':
+
+            Ds=MyChar.CurrentSlot.shotGunShootInput(Ammo,camera)
+            if Ds==True:
+                # STB=9
+                STB=4
+            
+
+        # if MyChar.CurrentSlot.gun_type =='rifle':
+        MiniM.alpha=0
+        BigM.alpha=1
+        Qe=True
 
             
-                    if b.entity.name=='hitbox':
-
-                        spawn_blood(b.world_point,Vec3(0, 0, 0))
-                        pid= b.entity.Pid
-                        msg = f"hit:{pid}:{my_id}:{MyChar.CurrentSlot.damage}\n"
-                        try:
-                            sock.sendall(msg.encode('utf-8'))
-                        except:
-                            pass
-                    elif b.entity.name=='head_hitbox':
-                        spawn_blood(b.world_point,Vec3(0, 0, 0))
-                        pid= b.entity.Pid
-                        msg = f"hit:{pid}:{my_id}:{(MyChar.CurrentSlot.damage)*3}\n"
-                        try:
-                            sock.sendall(msg.encode('utf-8'))
-                        except:
-                            pass
-
-                    elif b.entity.name=='map':
-                        SpawnBulletHole(b.normal,b.world_point)
-
-                        # spawn_sparks(b.world_point,Vec3(0, 0, 0))
-                        playEffect(fx_sparks,p_sparks,b.world_point)
-
-
-            if MyChar.CurrentSlot.gun_type =='shotgun':
-
-                Ds=MyChar.CurrentSlot.shotGunShootInput(Ammo,camera)
-                if Ds==True:
-                    # STB=9
-                    STB=4
-                
-
-            # if MyChar.CurrentSlot.gun_type =='rifle':
-            MiniM.alpha=0
-            BigM.alpha=1
-            Qe=True
-
-             
-        if i =='left mouse up'and not inStun:    
-            # if MyChar.CurrentSlot.gun_type =='rifle':
-            MiniM.alpha=1
-            BigM.alpha=0
-            Qe=False
+    if i =='left mouse up'and not inStun:    
+        # if MyChar.CurrentSlot.gun_type =='rifle':
+        MiniM.alpha=1
+        BigM.alpha=0
+        Qe=False
 
 
 
@@ -1064,6 +1168,10 @@ lastState=None
 def update():
     global inStun,remote_players,STB,RedBgTimer,Ds,RevTimer,lastState
 
+    shootWorld.doPhysics(time.dt)
+
+    # print(MyChar.TorsoEntity.world_position)
+
 
 
     if not MyChar.Alive and RevTimer>0:
@@ -1074,12 +1182,15 @@ def update():
             MyChar.TorsoEntity.visible = True
             MyChar.Alive = True
             hpText.text = '100'
+            player.position=random.choice(Spawns)
+            for i in MyChar.slots.values():
+                i.renew(Ammo,player,camera)
+            # MyChar.CurrentSlot.a
+            
 
             sock.sendall(f"revive:{my_id}\n".encode('utf-8'))
             return
-        # print(RevTimer)
-        # return
-        
+
 
 
 
@@ -1176,22 +1287,28 @@ def update():
     
 
     if held_keys['left shift']:
-        # currentState='crouch'
-        MyChar.CrouchSwitch('crouch')
-        MyChar.speedChange(player)
-        player.camera_pivot.y=2.5
 
+        MyChar.CrouchSwitch('crouch')
+
+
+        # player.camera_pivot.y=2.5
+        # CrouchEvent.Fire(True)
 
     else:
         MyChar.CrouchSwitch('stand')
-        # currentState='stand'
-        MyChar.speedChange(player)
-        player.camera_pivot.y=3.4
+
+
+        # CrouchEvent.Fire(False)
+        # player.camera_pivot.y=3.4
 
 
 
     if lastState!=MyChar.IsCrouch:
         lastState=MyChar.IsCrouch
+
+        CrouchEvent.Fire(MyChar.IsCrouch)
+        player.camera_pivot.y=2.5 if MyChar.IsCrouch else 3.4
+
         msg = f"changeMode:{my_id}:{MyChar.IsCrouch}\n"
         try:
             sock.sendall(msg.encode('utf-8'))
