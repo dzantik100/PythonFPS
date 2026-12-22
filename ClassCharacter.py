@@ -2,11 +2,14 @@ from ursina import *
 from ursina.prefabs.first_person_controller import FirstPersonController
 
 from direct.actor.Actor import Actor
+from EventClass import *
 # app = Ursina()
 # Sky()
 # window.borderless = False
 
-Char_Model=Actor('TORSO3.01.glb')
+from MyRaycast import *
+
+Char_Model=Actor('TORSO3.2.glb')
 
 class Character(Entity):
     def __init__(self):
@@ -40,8 +43,9 @@ class Character(Entity):
 
 
 
-        self.StepSound=Audio('Steps.wav',loop=True,autoplay=False)
-
+        self.StepSound=Audio('Steps2.wav',loop=True,autoplay=False)
+        self.StepSound.volume=0.5
+        # self.StepSound.volume=0.0
         self.isAud=False
 
 
@@ -77,6 +81,7 @@ class Character(Entity):
     def CrouchSwitch(self,action):
    
         if action=='crouch':
+            # CrouchEvent.Fire(True)
 
             self.IsCrouch=True
             if self.CurrentAnimsPack!=self.CrouchTorsoAnims:
@@ -90,6 +95,8 @@ class Character(Entity):
                 self.CrouchOn()
             
         else:
+            # CrouchEvent.Fire(False)
+
             if self.CurrentAnimsPack!=self.TorsoAnims:
                 self.IsCrouch=False
                 self.CurrentAnimsPack=self.TorsoAnims
@@ -110,7 +117,7 @@ class Character(Entity):
 
 
 
-    def movementUpdate(self,viewVektor):
+    def movementUpdate(self,viewVektor,*player):
 
         # if player:
         #     if player[0].grounded!=True:
@@ -146,7 +153,7 @@ class Character(Entity):
         side=(dx)*r.x+(dz)*r.z
         fwd=(dz)*f.z+(dx)*f.x
 
-        if abs(side)<abs(fwd)+.1 : 
+        if abs(side)<abs(fwd)+.05 : 
             name,rate="FORWARD",(5.0 if fwd>0 else -5.0)
         else:
             name,rate="LEFT",(-5.0 if side>0 else 5.0)
@@ -168,18 +175,7 @@ class Character(Entity):
 
 
 
-    def speedChange(self,player):
-        if self.CurrentSlot:
-            if self.IsCrouch and self.CurrentSlot.inAim:
-                player.speed=1
-                return
-            if self.IsCrouch:
-                player.speed=5
-                return
-            if self.CurrentSlot.inAim:
-                player.speed=3
-                return
-            player.speed=10
+
 
 
 
@@ -201,7 +197,7 @@ class LocalCharacter(Character):
         self.movementUpdate(self.player.forward)
 
     
-        # self.player.camera_pivot.y = (3.4 if not self.IsCrouch else 2.5)
+
         self.last_pos=self.TorsoEntity.world_position
 
 
@@ -219,7 +215,7 @@ def setHitbox(pid,TorsoEntity):
     name='hitbox',
     Pid=pid,
     model='cube',
-    scale =(1.5,6,1.5),
+    scale =(1.7,6,1.7),
     position=(0, 3, 0),
     # origin=(0,-1.5,0),
     parent =TorsoEntity,
@@ -235,45 +231,78 @@ def setHeadHitbox(pid,Head):
     name='head_hitbox',
     Pid=pid,
     model='cube',
-    scale =(1.55,1.55,1.55),
+    scale =(1.6,1.6,1.6),
     position=(0, 0.75, 0),
     # origin=(0,-1.5,0),
     parent =Head,
-    collider='mesh',
+    collider='box',
     color=color.green,
     visible=False
     )
     return hitbox
 
 class RemoteCharacter(Character):
+
+
     def __init__(self,pid=None):
         super().__init__()
         pass
+
+        self.StepSound.volume=1.0
+
+        self.IsHeard=False
+        self.SDistance=0
+        self.IsGrounded=True
+
+        self.FallSound=Audio('Fall.wav',loop=False,autoplay=False)
 
   
         self.Hitbox=setHitbox(pid,self.TorsoEntity)
         self.head.visible=True
         self.HeadHitbox=setHeadHitbox(pid,self.head)
+        
+
 
 
     def CrouchOf(self):
         self.head.position=(0,5.9,0)
-        self.Hitbox.scale_y=6
+
         self.Hitbox.position_y=3
 
         pass
     def CrouchOn(self):
         self.head.position=(0,4.1,.1)   
         
-        self.Hitbox.scale_y=3
+
         self.Hitbox.position_y=0
         pass
+    def PlayFallSound(self):
+        if self.SDistance<=9:
+            self.FallSound.volume=1.0-(self.SDistance/10)
+            self.FallSound.play()
 
     def update(self):
+
+
+
+        if self.IsMoving and not self.IsCrouch and self.IsGrounded and self.SDistance<=9:
+            self.StepSound.volume=1.0-(self.SDistance/10)
+            if not self.isAud:
+
+
+                self.StepSound.play()
+                self.isAud=True
+
+        else:
+            self.StepSound.stop()
+            self.isAud=False
+
         to_target_position=Vec3(self.target)-self.TorsoEntity.position
         if to_target_position.length()>0.1:
             self.TorsoEntity.position+=to_target_position*min(1,time.dt*10)
         self.movementUpdate(self.dirVektor)
+
+
 
             
                 

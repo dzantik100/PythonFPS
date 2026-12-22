@@ -14,6 +14,15 @@ from panda3d.bullet import *
 # Sky()
 # window.borderless = False
 from MyRaycast import my_shoot_raycast
+from panda3d.core import LineSegs
+
+from EventClass import *
+
+
+
+
+
+
 
 class remoteWeapon():
     def __init__(self,name,gun_type,arms_actor,char,position,MainBoneName):
@@ -31,6 +40,7 @@ class remoteWeapon():
         self.MainBoneName=MainBoneName
         
         self.inAim=False
+
 
 
         self.RifleShoot=Audio('RifleShoot.wav',loop=False,autoplay=False)
@@ -147,6 +157,22 @@ class remoteWeapon():
 
     def remoteShoot(self):
         self.armsAnim.play(self.Anims['SHOOT'])
+
+        if self.char.SDistance<=9:
+
+            if self.gun_type=='sniper' or self.gun_type== 'shotgun':
+                self.SniperShoot.volume= 1.0-(self.char.SDistance/10)
+                self.SniperShoot.play()
+
+            elif self.gun_type=='rifle':
+                self.RifleShoot.volume= 1.0-(self.char.SDistance/10)
+                self.RifleShoot.play()
+
+            elif self.gun_type=='gun':
+                self.HandgunShoot.volume= 1.0-(self.char.SDistance/10)
+                self.HandgunShoot.play()
+ 
+
         Sequence(
             # Func(setattr,self.BulletLight,"color",color.orange),
             Func(setattr,self.Effect,"enabled",True),
@@ -169,9 +195,13 @@ class remoteWeapon():
 
 class weapon():
 
+    effectList=[]
+    for i in range(2,16):
+        effectList.append(f"FireEffects/00{str(i) if i>=10 else '0'+str(i)}.png")
+
     
 
-    def __init__(self,name,gun_type,damage,MaxAmmo,distanse,arms_actor,char,position,MainBoneName,shootCD,reloadCD,world):
+    def __init__(self,name,gun_type,damage,MaxAmmo,distanse,arms_actor,char,position,MainBoneName,shootCD,reloadCD,world,sound=None,spread=1,shootAnimSpeed=1):
 
         self.char=char
         self.arms_actor=arms_actor
@@ -190,11 +220,12 @@ class weapon():
         self.shootCD=shootCD
         self.reloadCD=reloadCD
 
+        self.shootAnimSpeed=shootAnimSpeed
+
         self.MainBoneName=MainBoneName
         self.world=world
 
-        
-        
+        self.spread=spread
 
         self.CurrentAmmo=self.MaxAmmo
         self.distanse=distanse
@@ -224,12 +255,12 @@ class weapon():
             visible=False)
 
 
-        self.Dul=Entity(parent=char.TorsoEntity,
-        model = 'cube',
-        scale=(1,1,1),
-        position=(0,5.8,0),
-        visible=False
-        )
+        # self.Dul=Entity(parent=char.TorsoEntity,
+        # model = 'cube',
+        # scale=(1,1,1),
+        # position=(0,5.8,0),
+        # visible=False
+        # )
         self.inAim=False
 
 
@@ -263,11 +294,14 @@ class weapon():
 
         self.armsAnim.play(self.Anims['APPEARENCE'])
 
+       
 
 
         self.Effect=Entity(model='quad',
-                    texture='ShootEffect.png',
+                    texture=random.choice(self.effectList),
                     # texture='FireEffect.png',
+                    # color=(2.2, 1.45, 0.55, 1),
+                    color=(2.5, 1.9, 0.9, 1),
                     scale=(1.0,1.0),
                     parent=None,
                     billboard=True,
@@ -276,7 +310,7 @@ class weapon():
                     always_on_top=False,
                     )
         
-
+        self.Effect.blend = 'add'
 
 
         self.armsAnim.node().setBounds(OmniBoundingVolume())
@@ -304,30 +338,30 @@ class weapon():
 
 
             
-        # self.BulletLight=PointLight(
-        #     parent=self.MainBone, # <-- главное: привязка к игроку
-        #     # position=self.MainBonePos, 
-        #     # color=color.orange,
-        #     color=color.black,
-        #     intensity=0, # яркость
-        #     radius=-10, # дальность действия
+        self.BulletLight=PointLight(
+            parent=self.MainBone, # <-- главное: привязка к игроку
+            # position=self.MainBonePos, 
+            # color=color.orange,
+            color=color.black,
+            intensity=0, # яркость
+            radius=-30, # дальность действия
 
-        #     shadows=False 
-        #     )
+            shadows=False 
+            )
 
-        # self.BulletLight._light.set_attenuation((0, 0, 1.10))
-        # # self.BulletLight.enabled=False
+        self.BulletLight._light.set_attenuation((0, 0, 1.10))
+        # self.BulletLight.enabled=False
 
 
     def delete(self):# Удаляем только визуальные части
         
-        # if self.BulletLight:
-        #     for child in self.BulletLight.getChildren():
-        #         if isinstance(child.node(), PandaPointLight):
-        #             child.get_top().clearLight(child)   # снять регистрацию с render
-        #             child.removeNode()                  # убрать узел света
-        #     destroy(self.BulletLight)
-        #     self.BulletLight = None
+        if self.BulletLight:
+            for child in self.BulletLight.getChildren():
+                if isinstance(child.node(), PandaPointLight):
+                    child.get_top().clearLight(child)   # снять регистрацию с render
+                    child.removeNode()                  # убрать узел света
+            destroy(self.BulletLight)
+            self.BulletLight = None
 
         if self.Effect:
             destroy(self.Effect)
@@ -345,43 +379,78 @@ class weapon():
         
         self.CD=value
 
+    def DrawTrace(self,start_pos,end_pos):
+
+        line=LineSegs()
+
+        line.setThickness(2.0)
+        line.setColor(1.0,0.85,0.2,1.0)
+        line.moveTo(start_pos)
+        line.drawTo(end_pos)
+
+        self.TraceNode = scene.attach_new_node(line.create())
+        self.TraceNode.set_light_off()  
+        self.TraceNode.set_shader_off()
+        invoke(self.TraceNode.remove_node,delay=0.05)
   
     def DirectShot(self,camera):
+
+        
+        
         
         direction = camera.forward
         # b=raycast(
         b=my_shoot_raycast(
         world=self.world,
         
-        origin=self.Dul.world_position,
-        direction=direction+(random.randint(-10,10)/500,random.randint(-10,10)/500,random.randint(-10,10)/500),
+        origin=camera.world_position,
+        direction=direction+(random.randint(-10,10)*self.spread/500,random.randint(-10,10)*self.spread/500,random.randint(-10,10)*self.spread/500),
         distance=self.distanse,
         # debug=True
         )
+        self.MainBonePos=self.MainBone.getNetTransform().get_pos()
+        self.DrawTrace(self.MainBonePos,b.world_point if b else direction*100+self.MainBonePos)
         if b:
-
+            
             return b
+        
+        
+        
     
     def InnacurateShot(self,camera):
         direction = camera.forward
         # b=raycast(
         b=my_shoot_raycast(
         world=self.world,
-        origin=self.Dul.world_position,
+        origin=camera.world_position,
         direction=direction,
         distance=self.distanse,
         # debug=True
         )
+        self.MainBonePos=self.MainBone.getNetTransform().get_pos()
+        self.DrawTrace(self.MainBonePos,b.world_point if b else direction*100+self.MainBonePos)
         if b:
             return b
         
         
 
 
-
+    def EffectAndLight(self):
+        self.Effect.rotation_z = random.randint(0, 360)
+        self.Effect.scale = random.uniform(0.7, 1.15)
+        self.Effect.texture=random.choice(self.effectList)
+        
+        Sequence(
+        Func(setattr,self.BulletLight,"color",color.orange),
+        Func(setattr,self.Effect,"enabled",True),
+        Wait(0.05),
+        Func(setattr,self.Effect,"enabled",False),
+        Func(setattr,self.BulletLight,"color",color.black),
+        ).start()
     
     
     def GunShoot(self,Ammo,camera,player):# для 1 выстрела вставлять в инпут, а для очереди в апдейт
+
 
 
 
@@ -396,20 +465,24 @@ class weapon():
 
         if  self.CurrentAmmo>0:
 
+            
+            # mouse.y+=0.02 # if self.inAim==True else 0.02
+            # mouse.x+=random.uniform(-0.01,0.01)
 
 
-            Sequence(
+            self.EffectAndLight()
+            # Sequence(
             # Func(setattr,self.BulletLight,"color",color.orange),
-            Func(setattr,self.Effect,"enabled",True),
-            Wait(0.1),
-            Func(setattr,self.Effect,"enabled",False),
+            # Func(setattr,self.Effect,"enabled",True),
+            # Wait(0.1),
+            # Func(setattr,self.Effect,"enabled",False),
             # Func(setattr,self.BulletLight,"color",color.black),
-            ).start()
+            # ).start()
 
             # pyautogui.moveRel(0,-10)
-
+            self.armsAnim.setPlayRate(self.shootAnimSpeed,self.Anims['SHOOT'])
             self.armsAnim.play(self.Anims['SHOOT'])
-            camera.shake(duration=0.2, magnitude=0.3)
+            camera.shake(duration=0.1, magnitude=0.)
             self.CurrentAmmo-=1
             Ammo.text=self.CurrentAmmo
 
@@ -447,14 +520,15 @@ class weapon():
     def shotGunShootInput(self,Ammo,camera):
       
         if  self.CurrentAmmo>0:
-
-            Sequence(
+            self.EffectAndLight()
+            
+            # Sequence(
             # Func(setattr,self.BulletLight,"color",color.orange),
-            Func(setattr,self.Effect,"enabled",True),
-            Wait(0.1),
-            Func(setattr,self.Effect,"enabled",False),
+            # Func(setattr,self.Effect,"enabled",True),
+            # Wait(0.1),
+            # Func(setattr,self.Effect,"enabled",False),
             # Func(setattr,self.BulletLight,"color",color.black),
-            ).start()
+            # ).start()
                                     
             self.armsAnim.play(self.Anims['SHOOT'])
             camera.shake(duration=0.2, magnitude=0.3)
@@ -470,18 +544,20 @@ class weapon():
 
 
     def shotGunShootUpdate(self,Ammo,camera):
-            
+            self.MainBonePos=self.MainBone.getNetTransform().get_pos()
+                    
             direction = camera.forward
 
             b=my_shoot_raycast(
             # b=raycast(
             world=self.world,
-            origin=self.Dul.world_position,
+            origin=camera.world_position,
             direction=direction+(random.uniform(-0.05,0.05),random.uniform(-0.05,0.05),random.uniform(-0.05,0.05)),
             distance=self.distanse,
 
             # debug=True
             )
+            self.DrawTrace(self.MainBonePos,b.world_point if b else direction*100+self.MainBonePos)
             if b:
                 return b
 
@@ -549,12 +625,14 @@ class weapon():
                 player.mouse_sensitivity = Vec2(10, 10)  
                 camera.fov=20
                 player.sensitivity = 10
+                AimEvent.Fire(True)
 
             else:
                 self.inAim=False
                 self.Scope.visible=False
                 camera.fov=120
                 player.mouse_sensitivity = Vec2(40, 40)  
+                AimEvent.Fire(False)
 
             pass
         else:
@@ -562,11 +640,18 @@ class weapon():
                 camera.fov=40
                 self.inAim=True
                 player.mouse_sensitivity = Vec2(20, 20) 
+                AimEvent.Fire(True)
             else:
                 camera.fov=120
                 self.inAim=False
                 player.mouse_sensitivity = Vec2(40, 40)  
+                AimEvent.Fire(False)
                 pass
+
+    def renew(self,ammo,player,camera):
+        # ammo.text=str(self.MaxAmmo)
+        self.CurrentAmmo=self.MaxAmmo
+        self.aim(player,True,camera)
 
     def update(self):
 
@@ -586,8 +671,4 @@ class weapon():
         
 
         
-
-
-# EditorCamera()
-# app.run()
 
