@@ -15,6 +15,8 @@ class FirstPersonController(Entity):
         self.speed = 33
         self.max_speed=30
 
+        self.wishspeed=12
+
         camera.parent = self.camera_pivot
         camera.position = (0,0,0)
         camera.rotation = (0,0,0)
@@ -22,8 +24,8 @@ class FirstPersonController(Entity):
         mouse.locked = True
         
         self.mouse_sensitivity = Vec2(40, 40)
-
-        self.gravity = 1.5
+        self.gravity = 32
+        # self.gravity = 1.5
         self.grounded = False
         self.jump_height = 3
         self.jump_up_duration = .9
@@ -33,16 +35,25 @@ class FirstPersonController(Entity):
         self.jump_up=False
         self.map=map
 
+        self.jump_force=13
+
         self.inAim=False
         self.Crouch=False
 
+        self.add_speed=0
+
+
+        self.friction=6
+        self.accel=8
+
 
         self.velocity=Vec3(0,0,0)
-        
-        self.accel=0
 
-        # _=Entity()
-        # mouse.traverse_target=_
+        self.old_pos=(0,0,0)
+        
+        
+
+
         mouse.raycast=False
 
 
@@ -54,37 +65,12 @@ class FirstPersonController(Entity):
 
         self.camera=camera
 
-        
-
-
-        
-
-
-
-
         for key, value in kwargs.items():
             setattr(self, key ,value)
 
 
 
 
-    def update(self):
-
-        
-        self.rotation_y += mouse.velocity[0] * self.mouse_sensitivity[1]
-
-        self.camera_pivot.rotation_x -= mouse.velocity[1] * self.mouse_sensitivity[0]
-        self.camera_pivot.rotation_x= clamp(self.camera_pivot.rotation_x, -90, 90)
-
-
-
-
-
-
-
-   
-
-
 
 
 
@@ -92,6 +78,9 @@ class FirstPersonController(Entity):
 
 
     def update(self):
+
+        if time.dt<=0:
+            return
 
         
         
@@ -102,38 +91,84 @@ class FirstPersonController(Entity):
         self.camera_pivot.rotation_x -= mouse.velocity[1] * self.mouse_sensitivity[0]
         self.camera_pivot.rotation_x= clamp(self.camera_pivot.rotation_x, -90, 90)
 
-        self.direction = Vec3(
-            self.forward * (held_keys['w'] - held_keys['s'])
-            + self.right * (held_keys['d'] - held_keys['a'])
-            ).normalized()
+
 
         f=(held_keys['w'] - held_keys['s'])
         s=(held_keys['d'] - held_keys['a'])
+
+
         
         
-        wishdir=camera.forward*f+camera.right*s
-        wishdir.y=0
+        wishdir=self.forward*f+self.right*s
+        wishdir.y=0 
         if wishdir.length()>0:
             wishdir=wishdir.normalized()
 
-        
-        
-        if self.direction.length()>0:
+        if self.grounded and held_keys['space']:
+            self.jump()
+            self.jump_up=True
 
-            wallr_dir=(Vec3(self.direction.x, 0, self.direction.z))
+
+        if self.grounded:
+            speed_dir=Vec3(self.velocity.x,0,self.velocity.z).length() 
+            if speed_dir>0.01:
+                drop=speed_dir*self.friction*time.dt
+                new_speed=max(0.0,speed_dir-drop)
+                self.velocity.x*=(new_speed/speed_dir)
+                self.velocity.z*=(new_speed/speed_dir)
+            else:
+                self.velocity.x=0
+                self.velocity.z=0
+            wishspeed=self.wishspeed
+            accel =self.accel
+        else:
+            wishspeed=4.5
+            accel=100
+
+
+
+        current_dir=Vec3(self.velocity.x,0,self.velocity.z)
+        current_dir.y=0
+
+
+        
+        # if current_dir.length()>0:
+        #     current_dir=current_dir.normalized()
+
+        current_speed=current_dir.dot(wishdir)
+
+        self.add_speed=wishspeed-current_speed
+
+        if self.add_speed>0:
+            
+
+            accel_speed=accel*wishspeed*time.dt
+            if accel_speed>self.add_speed:
+                accel_speed=self.add_speed
+            self.velocity.x+=wishdir.x*accel_speed
+            self.velocity.z+=wishdir.z*accel_speed
+
+
+
+        self.old_pos=self.position
+
+
+
+        move_amount=Vec3(self.velocity.x,0,self.velocity.z)*time.dt
+        
+        
+        if move_amount.length()>0.001:
+            move_dir=move_amount.normalized()
+
+            wallr_dir=move_dir
             wallr_pos=(self.world_position + wallr_dir * .5)
 
             wall_ray = my_raycast(
-            # wall_ray=raycast( # 6.7%
+
                 world= self.map,
                 origin=wallr_pos+Vec3(0,.5,0), 
                 direction=Vec3(0,1,0), 
-                # ignore=(self,), 
                 distance=self.height - .1, 
-                # traverse_target=self.map,
-                # debug=False,
-                # debug=True,
-
                 )
 
 
@@ -141,7 +176,7 @@ class FirstPersonController(Entity):
 
                 world= self.map,
                 origin=self.position+Vec3(0,0.5,0), 
-                    direction=self.direction, 
+                    direction=move_dir, 
 
                     distance=.5, 
 
@@ -151,7 +186,7 @@ class FirstPersonController(Entity):
 
                 world= self.map,
                 origin=self.position+Vec3(0,0.5,0), 
-                    direction=Vec3(self.direction.z,0,-self.direction.x), 
+                    direction=Vec3(move_dir.z,0,-move_dir.x), 
 
                     distance=.5, 
 
@@ -160,22 +195,14 @@ class FirstPersonController(Entity):
 
                 world= self.map,
                 origin=self.position+Vec3(0,0.5,0), 
-                    direction=Vec3(-self.direction.z,0,self.direction.x), 
+                    direction=Vec3(-move_dir.z,0,move_dir.x), 
 
                     distance=.5, 
 
                     )
 
-
-                
-            # )
-
-            # if wall_ray.hit and wall_ray.world_normal.y<-0.5:
-            #     return
-
+            
             if not feet_ray.hit  and not wall_ray.hit:
-                move_amount = self.direction * time.dt * self.speed
-
 
 
                 if left_ray.hit:
@@ -188,63 +215,58 @@ class FirstPersonController(Entity):
                     dot = move_amount.dot(n)
                     if dot < 0:
                         move_amount -= n * dot
-
-                self.position += move_amount
-
-
-
-        # if not self.grounded:
-        #     top_ray=my_raycast(
+            else:
+                move_amount=Vec3(0,0,0)
+                self.velocity.x=0
+                self.velocity.z=0
 
 
-        #     )
+        self.position += move_amount
+
+
                 
 
 
 
         if self.gravity:
+            if not self.grounded:
+
+                self.velocity.y -=self.gravity*time.dt
+                top_ray=my_raycast(
+                    world= self.map,
+                    origin=self.world_position+(0,self.height-1,0),
+                    direction=self.up,
+                    distance=1.1,
+                )
+                if top_ray.hit:
+                    self.velocity.y=0
+                    self.y-=0.1
+
+
+            self.y+=self.velocity.y*time.dt
 
             ray =my_raycast( 
-
                 world= self.map,
                 origin=self.world_position+(0,self.height,0),
                 direction=self.down,
-
                 distance=self.height+1,
-                
-                # debug=True,
+
                 )
 
-            # if ray.hit:
-
-            #     if ray.world_normal.y >.9:
-            #         pass # Столкновение с полом
 
 
-
-                
-            #     elif ray.world_normal.y<-.5:
-
-            #         self.y-=0.1
-            #         self.y_animator.pause()
-            #         self.jumping = False
-
-
-
-            #         pass # Столкновение с потолком
-                
-            #     else:
-            #         pass
-
-            
-            # ray = boxcast(self.world_position+(0,2,0), self.down, ignore=(self,))
-
-            if ray.distance <= self.height+.1:
+            if ray.distance <= self.height+.1 and self.velocity.y<=0:
                 if not self.grounded:
-                    if self.air_time > 0.05: 
-                                self.FallSound.play()     
+                    if self.velocity.y<-10:
+                    # if self.air_time > 0.09: 
+                        self.FallSound.play()  
+                        FallEvent.Fire()   
+
                     self.land()
+
                 self.grounded = True
+                self.velocity.y=0
+
                 # make sure it's not a wall and that the point is not too far up
                 if ray.world_normal.y > .7 and ray.world_point.y - self.world_y < .5: # walk up slope
                     self.y = ray.world_point[1]
@@ -253,26 +275,25 @@ class FirstPersonController(Entity):
                 self.grounded = False
 
             # if not on ground and not on way up in jump, fall
-            self.y -= min(self.air_time, ray.distance-.05) * time.dt * 100
-            self.air_time += time.dt * .25 * self.gravity
+            # self.y -= min(self.air_time, ray.distance-.05) * time.dt * 100
+            # self.air_time += time.dt * .25 * self.gravity
 
 
-    def input(self, key):
-        if key == 'space':
-            self.jump()
-            self.jump_up=True
+    # def input(self, key):
+    #     if key == 'space':
+    #         self.jump()
+    #         self.jump_up=True
 
 
     def jump(self):
-
-
-
         if not self.grounded:
             return
-
         self.grounded = False
-        self.animate_y(self.y+self.jump_height, self.jump_up_duration, resolution=int(1//time.dt), curve=curve.out_expo)
-        invoke(self.start_fall, delay=self.fall_after)
+        self.velocity.y = self.jump_force
+        # self.animate_y(self.y+self.jump_height, self.jump_up_duration, resolution=int(1//time.dt), curve=curve.out_expo)
+        # invoke(self.start_fall, delay=self.fall_after)
+
+
 
 
     def start_fall(self):
@@ -282,7 +303,7 @@ class FirstPersonController(Entity):
 
     def land(self):
         # print('land')
-        self.air_time = 0
+        # self.air_time = 0
         self.grounded = True
 
 
@@ -310,15 +331,15 @@ class FirstPersonController(Entity):
         # print('InAim:',self.inAim,'      ','Crouch:',self.Crouch)
 
         if self.Crouch==True and self.inAim==True:
-            self.speed=1
+            self.wishspeed=1
             # player.speed-=8
             return
         if self.Crouch==True:
-            self.speed=5
+            self.wishspeed=5
             # player.speed-=3
             return
         if self.inAim==True:
-            self.speed=3
+            self.wishspeed=3
             # player.speed-=5
             return
-        self.speed=13
+        self.wishspeed=12

@@ -26,3 +26,5 @@ AimEvent=Event()
 
 
 CrouchEvent=Event()
+
+FallEvent=Event()

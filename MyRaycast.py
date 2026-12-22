@@ -21,7 +21,7 @@ def init_bullet_map(map_entity):
     return world
 
 def init_bullet_hitbox(hitbox_entity,world,p_id):
-    half=Vec3(hitbox_entity.world_scale)/2
+    half=Vec3(0.5,0.5,0.5)
     box=BulletBoxShape(Vec3(half.x,half.y,half.z))
 
     body=BulletRigidBodyNode(hitbox_entity.name)

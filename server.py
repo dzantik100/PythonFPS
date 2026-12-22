@@ -27,7 +27,7 @@ print(f"Сервер: {NAME} на {HOST}:{PORT}")
 
 # ________________________________________________Основная таблица сервера______________________________________
 
-# Игрок : [команда,  киллы]
+# Игрок : киллы
 
 TABLE={
 
@@ -98,26 +98,46 @@ def handle(client):
                     clients[client] = pid
 
                 broadcast(f"join:{pid}\n", sender=client)
-
        
 
-                TABLE[pid]={"team":None,"kills":0}
                 
 
-                with lock:# Рассылка другим что игрок присоединился
+                with lock:# Загружаем тех игроков которые присоднились до нашего подключения
                     for other_c, other_id in clients.items():
-
                         if other_c is not client:
 
                             client.sendall(f"join:{other_id}\n".encode('utf-8'))
 
+
+                TABLE[pid]=0
+                
+                TableText='TableJoinUpdate:'
+                for i in TABLE:
+                    TableText+=i+'_'+str(TABLE[i])+':'
+                TableText+='\n'
+
+
+                broadcast(TableText + '\n')
+
+
             elif text.startswith('kill:'):
-                broadcast(text + '\n', sender=client)
+
                 parts = text.split(':')
                 if len(parts)==4:
                     s_id=parts[3]
 
-                    TABLE[s_id]["kills"]+=1
+                    TABLE[s_id]+=1
+
+                    if TABLE[s_id]>=50:
+                        vmsg=f'winner:{s_id}'
+                        broadcast(vmsg + '\n',)
+                    msg=f"TableKillUpdate:{s_id}:kills:{TABLE[s_id]}\n"
+
+                    broadcast(msg + '\n',)
+
+
+                    broadcast(text + '\n',sender=client)
+
 
             elif text.startswith('ChangeSlot:'):
                 broadcast(text + '\n', sender=client)
@@ -142,21 +162,19 @@ def handle(client):
                 if p_cash>=price:
                     p_cash-=price
 
-                    print(p_cash,price)
+                    # print(p_cash,price)
                     msg = f"s_buy:{gun}:cash:{p_cash}:p_id:{p_id}\n"
 
-                    print(msg)
+                    # print(msg)
 
-                    # client.sendall(msg.encode('UTF-8'))
+
                     broadcast(msg)
                 else:
                     pass
-                    # return
-
-
-
             else:
                 broadcast(text + '\n', sender=client)
+
+
     except:
         pass
     finally:
