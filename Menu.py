@@ -17,7 +17,7 @@ def CreateStart():
 
     start("server", "server.py",name)
 
-    for i in range(5):
+    for i in range(10):
         sleep(1)
         print('Проверка серверов...')
 

@@ -3,7 +3,7 @@ import threading
 import sys
 
 
-def get_free_port(start=5555, end=5600):
+def get_free_port(start=5555, end=5565):
     for port in range(start, end):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 

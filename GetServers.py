@@ -1,6 +1,7 @@
 import socket
-
-def find_servers(start=5555, end=5560, host='127.0.0.1', timeout=0.2):
+# ip='127.0.0.1' # Поиск только на пк
+ip="172.20.10.1" # Поиск в локальной сети
+def find_servers(start=5555, end=5565, host=ip, timeout=0.2):
     servers = []
     for port in range(start, end):
         try:
