@@ -192,7 +192,7 @@ shootWorld=init_bullet_map(arena)
 # shootWorld.setDebugNode(debug_np.node())
 
 
-
+My_cash=3000
 player = FirstPersonController(moveWorld)
 player.cursor.visible = False
 # player.gravity = 0.8
@@ -337,7 +337,12 @@ changeSlot(2,MyChar)
 # ________________________________________________________________
 
 
-
+cashText=Text(
+    text=My_cash,
+    scale = (1.9,1.9),
+    position=(0.55,-0.375),
+    parent = camera.ui,
+    color=color.green)
 
 
 hpText= Text(
@@ -398,7 +403,7 @@ BigM=Entity(
 lobbyMode=False
 currentStep=None
 lastStep=None
-My_cash=10000
+
 Shop= Text(
 
     text = '',
@@ -643,7 +648,7 @@ RevTimer=0
 RedBgTimer=0
 
 def handle_msg(line):
-    global RedBgTimer,RevTimer,My_cash,shootWorld,rWeapons,Table,LeaderBoard
+    global RedBgTimer,RevTimer,My_cash,shootWorld,rWeapons,Table,LeaderBoard,cashText
 
     
 
@@ -829,6 +834,7 @@ def handle_msg(line):
 
                 hpText.text=int(hpText.text)-damage
                 if int(hpText.text)<=0:
+                    
                     sock.sendall(f"kill:{my_id}:by:{s_id}\n".encode('utf-8'))
 
 
@@ -877,13 +883,14 @@ def handle_msg(line):
 
              
     elif line.startswith('s_buy:'):
-        # print(line,"!!!!!!!!!!!!!!")
+
         parts = line.split(':')
         gun=parts[1]
         p_id=parts[5]
         if p_id==my_id:
 
             My_cash=parts[3]
+            cashText.text=My_cash
 
             MyChar.slots[str(2)]=Weapons[gun]
             Weapons[gun].renew(Ammo,player,camera)
@@ -899,6 +906,9 @@ def handle_msg(line):
         # print(line)
         parts=line.split(':')
         Table[parts[1]]=parts[3]
+        if parts[1]==my_id:
+            My_cash+=300
+            cashText.text=My_cash
         LeaderBoard.text=ReLB()
         pass
 
@@ -1368,41 +1378,6 @@ def update():
 
 
 
-    # for s in sparks[:]:
-    #     s.age += time.dt
-    #     if s.age >= s.lifespan:
-    #         s.velocity=(0,0,0)
-
-    #         sparks.remove(s)
-    #         SparksPool.append(s)
-
-    #         s.visible=False
-    #         s.enabled=False
-    #         continue
-    #     s.position += s.velocity * time.dt
-    #     s.velocity -= Vec3(0, 5, 0) * time.dt
-    #     # s.scale *= 0.96
-    #     s.alpha = max(0, 1 - s.age / s.lifespan)
-
-
-  
-
-    # for s in Bloods[:]:
-    #     s.age += time.dt
-    #     if s.age >= s.lifespan:
-    #         s.velocity=(0,0,0)
-
-    #         Bloods.remove(s)
-    #         BloodPool.append(s)
-    #         # s.position=(0,-100,0)
-    #         s.visible=False
-    #         s.enabled=False
-    #         continue
-    #     s.position += s.velocity * time.dt
-    #     s.velocity -= Vec3(0, 5, 0) * time.dt
-    #     # s.scale *= 0.96
-    #     s.alpha = max(0, 1 - s.age / s.lifespan)
-                
 
  
     for i in bulletHoles[:]:

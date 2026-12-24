@@ -1,6 +1,6 @@
 import socket
 
-def find_servers(start=5555, end=5600, host='127.0.0.1', timeout=0.2):
+def find_servers(start=5555, end=5560, host='127.0.0.1', timeout=0.2):
     servers = []
     for port in range(start, end):
         try:

@@ -482,7 +482,7 @@ class weapon():
             # pyautogui.moveRel(0,-10)
             self.armsAnim.setPlayRate(self.shootAnimSpeed,self.Anims['SHOOT'])
             self.armsAnim.play(self.Anims['SHOOT'])
-            camera.shake(duration=0.1, magnitude=0.)
+            camera.shake(duration=0.1, magnitude=0.4)
             self.CurrentAmmo-=1
             Ammo.text=self.CurrentAmmo
 

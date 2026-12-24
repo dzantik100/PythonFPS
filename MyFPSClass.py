@@ -24,7 +24,7 @@ class FirstPersonController(Entity):
         mouse.locked = True
         
         self.mouse_sensitivity = Vec2(40, 40)
-        self.gravity = 32
+        self.gravity = 38
         # self.gravity = 1.5
         self.grounded = False
         self.jump_height = 3
@@ -35,7 +35,7 @@ class FirstPersonController(Entity):
         self.jump_up=False
         self.map=map
 
-        self.jump_force=13
+        self.jump_force=15
 
         self.inAim=False
         self.Crouch=False
@@ -236,7 +236,7 @@ class FirstPersonController(Entity):
                     world= self.map,
                     origin=self.world_position+(0,self.height-1,0),
                     direction=self.up,
-                    distance=1.1,
+                    distance=0.9,
                 )
                 if top_ray.hit:
                     self.velocity.y=0
